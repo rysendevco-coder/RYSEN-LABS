@@ -252,6 +252,30 @@ sprint_update:
     action: "Approve and verify native CLI installation and dedicated identity before a read-only smoke test"
 ```
 
+### Pinned native install and composed runner gate
+
+Checkpoint `b2a1774` pins official Codex 0.179.0. The native CLI and its
+standalone read-only sandbox passed offline checks. The second checkpoint
+tested the same binary within the synthetic WSL containment adapter.
+All four containment scenarios passed. The strict composed sandbox gate
+failed closed and emitted no success evidence. The
+[native runner gates](SCHEDULING_REHEARSAL.md#native-runner-gates) are the
+resume instructions. No authentication or model calls occurred.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  task: operational-autonomy
+  checkpoint: composed-runner-gate
+  activity_only: true
+  result: "Native installation and offline containment verified; composed sandbox blocked"
+  evidence:
+    native_install: b2a1774
+    validation: "Four offline containment scenarios passed; strict nested sandbox stopped before success logging"
+  recommendation:
+    action: "Resolve the nested sandbox failure and verify dedicated host identity before authentication"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 

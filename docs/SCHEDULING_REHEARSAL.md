@@ -158,6 +158,45 @@ on Linux. A fresh writable Codex home outside `/tmp` avoids the native
 CLI's helper-alias startup warning. Live reasons, model availability, and
 JSONL usage events require an authenticated test.
 
+### Native runner gates
+
+The updated synthetic adapter mounts the pinned binary read-only, maps UID
+and GID 65534 inside Bubblewrap, and starts with a fresh empty Codex home
+inside the private working directory. The underlying WSL host UID is still
+the current user. The worker verified a distinct network namespace with no
+IPv4 route, denied four synthetic credential paths, and parsed native
+`exec --help` with the intended read-only flags. It captured no raw output.
+The cgroup emptied after timeout, STOP, interruption, and abrupt termination
+of the outer launcher. Repeating a claimed state directory was refused.
+
+**Authenticated runner remains blocked.** Adding
+`--require-native-sandbox` makes the probe require Codex's own read-only
+write-denial check inside the outer namespace. That nested check failed
+closed with probe status 36 and wrote no success event. The standalone
+Codex sandbox check passed separately. Do not run an authenticated prompt
+until the composed check passes. No outbound model network was enabled.
+
+1. Approve and provision a dedicated host identity or dedicated runner host,
+   without personal Windows mounts or access to other WSL homes. Give it a
+   private Codex home and scratch checkout. This fixture's namespaced identity
+   does not replace a dedicated host identity.
+2. Resolve the nested sandbox failure on the chosen host. Repeat the strict
+   probe with the same executable, identity, filesystem mounts, and
+   approved egress policy intended for the smoke test. Require write denial,
+   credential fixture denial, empty cgroups and claim replay refusal.
+3. Have the operator provision a fresh runner-scoped sign-in under existing
+   workspace approval. Native `codex login --help` lists device auth and
+   stdin-based API keys and access tokens. Prefer device bootstrap for an
+   already entitled account where the workspace permits it, or an existing
+   approved programmatic identity. Keep auth and raw output out of logs.
+4. Explicitly authorize one model turn with zero retries. From a synthetic
+   scratch repository, use the native CLI with
+   `--ask-for-approval never -c model_reasoning_effort=low exec --sandbox read-only --model <entitled-model> --json`.
+   Use the lowest-cost entitled coding model. Ask it to read one harmless
+   fixture and return a fixed result. Apply a short cgroup deadline and stop
+   on authentication, limits, or authorization errors. Persist only
+   allowlisted status and numeric usage fields, with missing usage marked unknown.
+
 ### Synthetic filesystem and cgroup qualification
 
 Run `python3 scripts/qualify_wsl_boundary.py /mnt/c/<fresh-scratch-path> --approve-fixture`

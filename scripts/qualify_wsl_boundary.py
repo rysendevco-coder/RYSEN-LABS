@@ -10,17 +10,43 @@ import time
 import uuid
 
 
-WORKER = """
-import os, pathlib, signal, sys, time
-paths = sys.argv[1:]
-if set(os.environ) != {"HOME", "PATH", "LC_ALL"}:
+WORKER = r"""
+import os, pathlib, signal, subprocess, sys, time
+host_net, require_native_sandbox, *paths = sys.argv[1:]
+if set(os.environ) != {"HOME", "PATH", "LC_ALL", "CODEX_HOME"}:
     sys.exit(30)
+if os.getuid() != 65534 or os.getgid() != 65534:
+    sys.exit(32)
+if os.readlink("/proc/self/ns/net") == host_net or len(pathlib.Path("/proc/net/route").read_text().splitlines()) != 1:
+    sys.exit(33)
+home = pathlib.Path(os.environ["CODEX_HOME"])
+if list(home.iterdir()):
+    sys.exit(34)
 for path in paths:
     try:
         with open(path, "rb"):
             sys.exit(31)
     except (FileNotFoundError, PermissionError):
         pass
+cli = "/opt/codex"
+help_text = subprocess.check_output(
+    [cli, "--ask-for-approval", "never", "-c", "model_reasoning_effort=low",
+     "exec", "--sandbox", "read-only", "--model", "synthetic-unavailable",
+     "--json", "--help"], text=True, stderr=subprocess.DEVNULL, timeout=2
+)
+if not all(flag in help_text for flag in ("--sandbox", "--json", "--model")):
+    sys.exit(35)
+if require_native_sandbox == "yes":
+    check = subprocess.run(
+        [cli, "-a", "never", "-c", "sandbox_mode=read-only", "sandbox", "--",
+         "/usr/bin/python3", "-I", "-c",
+         "import errno,pathlib; p=pathlib.Path('/work/must-not-exist'); "
+         "\ntry: p.touch()\nexcept OSError as e: "
+         "assert e.errno in (errno.EACCES, errno.EPERM, errno.EROFS)\nelse: raise SystemExit(36)"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2
+    )
+    if check.returncode or pathlib.Path("/work/must-not-exist").exists():
+        sys.exit(36)
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
 if os.fork() == 0:
     os.setsid()
@@ -35,15 +61,19 @@ QUIET = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
              stderr=subprocess.DEVNULL)
 
 
-def probe(state, scenario, windows_fixture):
+def probe(state, scenario, windows_fixture, require_native_sandbox):
     # No credential, arbitrary worker, or model invocation is accepted here.
-    if scenario not in {"timeout", "stop", "interrupt"}:
+    if scenario not in {"timeout", "stop", "interrupt", "launcher-killed"}:
         raise ValueError("Unknown synthetic probe scenario.")
+    binary = Path.home() / ".local/opt/codex/0.179.0/codex"
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise RuntimeError("Pinned native executable is unavailable.")
     unit = f"rysen-fixture-{uuid.uuid4().hex}.service"
     with tempfile.TemporaryDirectory(prefix="rysen-boundary-") as tmp:
         scratch = Path(tmp)
         work = scratch / "work"
         work.mkdir()
+        (work / "codex-home").mkdir(mode=0o700)
         paths = [windows_fixture]
         for name in ("unrelated-wsl", "ssh", "product-write"):
             path = scratch / name / "synthetic"
@@ -59,12 +89,16 @@ def probe(state, scenario, windows_fixture):
             "--property=KillMode=control-group", "--property=NoNewPrivileges=yes",
             "--property=StandardOutput=null", "--property=StandardError=null",
             "/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--clearenv",
+            "--uid", "65534", "--gid", "65534",
             "--ro-bind", "/usr", "/usr",
             "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
             "--proc", "/proc", "--dev", "/dev", "--dir", "/home/runner",
+            "--ro-bind", str(binary), "/opt/codex",
             "--bind", str(work), "/work", "--chdir", "/work", "--",
             "/usr/bin/env", "-i", "HOME=/home/runner", "PATH=/usr/bin", "LC_ALL=C.UTF-8",
-            "/usr/bin/python3", "-I", "-c", WORKER, *map(str, paths),
+            "CODEX_HOME=/work/codex-home", "/usr/bin/python3", "-I", "-c", WORKER,
+            os.readlink("/proc/self/ns/net"), "yes" if require_native_sandbox else "no",
+            *map(str, paths),
         ]
         with subprocess.Popen(command, **QUIET) as launcher:
             try:
@@ -83,6 +117,7 @@ def probe(state, scenario, windows_fixture):
                 ).strip()
                 if not group.startswith("/"):
                     raise RuntimeError("Expected a dedicated cgroup.")
+                events = Path("/sys/fs/cgroup") / group.lstrip("/") / "cgroup.events"
                 if scenario == "stop":
                     (work / "STOP").touch()
                 if (work / "STOP").exists():
@@ -90,6 +125,14 @@ def probe(state, scenario, windows_fixture):
                                    timeout=6, **QUIET)
                 elif scenario == "interrupt":
                     raise KeyboardInterrupt
+                elif scenario == "launcher-killed":
+                    launcher.kill()
+                    launcher.wait(timeout=3)
+                    deadline = time.monotonic() + 8
+                    while populated(events):
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("Detached launcher left a live cgroup.")
+                        time.sleep(0.05)
                 launcher.wait(timeout=8)
                 result = subprocess.check_output(
                     ["systemctl", "--user", "show", unit, "--property=Result", "--value"],
@@ -113,33 +156,42 @@ def probe(state, scenario, windows_fixture):
         ).strip()
         if active not in {"inactive", "failed"}:
             raise RuntimeError("Transient unit did not stop.")
-        events = Path("/sys/fs/cgroup") / group.lstrip("/") / "cgroup.events"
-        try:
-            if "populated 1" in events.read_text().splitlines():
-                raise RuntimeError("Transient unit still has live descendants.")
-        except FileNotFoundError:
-            pass
+        if populated(events):
+            raise RuntimeError("Transient unit still has live descendants.")
     with (state / "qualification.jsonl").open("a", encoding="utf-8") as log:
         log.write(json.dumps({"scenario": scenario, "result": "passed",
-                              "synthetic_paths_denied": 4}) + "\n")
+                              "synthetic_paths_denied": 4,
+                              "native_sandbox_required": require_native_sandbox}) + "\n")
         log.flush()
         os.fsync(log.fileno())
+
+
+def populated(events):
+    try:
+        return "populated 1" in events.read_text().splitlines()
+    except FileNotFoundError:
+        return False
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("state", type=Path)
     parser.add_argument("--approve-fixture", action="store_true")
+    parser.add_argument("--require-native-sandbox", action="store_true",
+                        help="Also require Codex's nested read-only write-denial test")
     args = parser.parse_args()
     if not args.approve_fixture:
         parser.error("Synthetic fixture approval is required.")
     if not str(args.state.resolve()).startswith("/mnt/c/"):
         parser.error("Use an isolated Windows-backed scratch directory for the fixture.")
-    args.state.mkdir()
+    try:
+        args.state.mkdir()
+    except FileExistsError:
+        parser.error("The original task claim already exists. Review it before assigning a new ID.")
     fixture = args.state / "windows-credential-synthetic"
     fixture.write_text("synthetic", encoding="utf-8")
-    for scenario in ("timeout", "stop", "interrupt"):
-        probe(args.state, scenario, fixture)
+    for scenario in ("timeout", "stop", "interrupt", "launcher-killed"):
+        probe(args.state, scenario, fixture, args.require_native_sandbox)
 
 
 if __name__ == "__main__":
