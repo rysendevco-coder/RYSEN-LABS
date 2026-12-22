@@ -122,7 +122,7 @@ class SmokeAcceptanceTests(unittest.TestCase):
         self.assertEqual(payload["usage"], {"input_tokens": 12, "output_tokens": 3})
 
     def test_success_requires_both_nonnegative_integer_token_counts(self):
-        payload = {"exit_status": 0, "turns_completed": 1, "result_match": True, "response_result": "match",
+        payload = {"exit_status": 0, "turns_completed": 1, "result_match": True, "response_result": "match", "command_result": "no-command",
                    "credential_mount_denied_after": True}
         for usage in ({}, {"input_tokens": 12}, {"output_tokens": 3},
                       {"input_tokens": 12, "output_tokens": True},
@@ -160,7 +160,8 @@ class SmokeAcceptanceTests(unittest.TestCase):
         for label, events, final, want in cases:
             with self.subTest(case=label):
                 stream = "\n".join(map(json.dumps, [*events, complete]))
-                turns, usage, result = egress.parse_smoke_response(stream, final)
+                turns, usage, result, command_result = egress.parse_smoke_response(stream, final)
+                self.assertEqual(command_result, "no-command")
                 self.assertEqual((turns, usage, result), (1, complete["usage"], want))
         self.assertEqual(egress.parse_smoke_response("invalid-json", expected)[2], "malformed-events")
         self.assertEqual(egress.parse_smoke_response(
@@ -172,11 +173,12 @@ class SmokeAcceptanceTests(unittest.TestCase):
         complete = {"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 3}}
 
         def payload(events):
-            turns, usage, result = egress.parse_smoke_response(
+            turns, usage, result, command_result = egress.parse_smoke_response(
                 "\n".join(map(json.dumps, events)), "RYSEN_SMOKE_OK"
             )
             return {"exit_status": 0, "turns_completed": turns, "result_match": result == "match",
-                    "response_result": result, "usage": usage, "credential_mount_denied_after": True}
+                    "response_result": result, "command_result": command_result, "usage": usage,
+                    "credential_mount_denied_after": True}
 
         with self.assertRaises(RuntimeError):
             egress.validate_payload("smoke", payload([message, {"type": "turn.completed"}]))
@@ -184,3 +186,27 @@ class SmokeAcceptanceTests(unittest.TestCase):
         egress.validate_payload("smoke", multiple)
         with self.assertRaises(RuntimeError):
             egress.require_smoke_success(multiple)
+
+
+    def test_command_outcomes_are_fixed_and_do_not_leak_content(self):
+        def event(kind, item_id, status, exit_code=None):
+            return {"type": kind, "item": {
+                "id": item_id, "type": "command_execution", "status": status, "exit_code": exit_code,
+                "command": "PRIVATE-COMMAND", "aggregated_output": "PRIVATE-OUTPUT",
+            }}
+
+        started = event("item.started", "a", "in_progress")
+        succeeded = event("item.completed", "a", "completed", 0)
+        failed = event("item.completed", "b", "failed", 1)
+        for events, expected in (
+            ([], "no-command"),
+            ([started], "command-incomplete"),
+            ([started, succeeded], "command-succeeded"),
+            ([failed], "command-failed"),
+            ([started, succeeded, failed], "mixed-command-outcomes"),
+            ([started, failed], "mixed-command-outcomes"),
+        ):
+            with self.subTest(expected=expected):
+                result = egress.parse_smoke_response("\n".join(map(json.dumps, events)), None)
+                self.assertEqual(result[3], expected)
+                self.assertNotIn("PRIVATE", str(result))

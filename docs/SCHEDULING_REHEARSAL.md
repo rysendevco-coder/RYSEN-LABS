@@ -522,3 +522,24 @@ numeric usage with credential and cgroup checks passing. Its exact response
 check failed. The offline regression reproduced one way the old parser could
 reject a valid answer with preceding commentary. The original evidence does
 not identify whether that happened in the live run.
+
+
+The capsule maps `/bin` to the existing read-only `/usr/bin` mount. It does
+not add a host directory. A loopback-only synthetic Responses exchange with
+Codex 0.179.0 executed the real command tool without inference. The selected
+shell was `/usr/bin/bash` and the tool read the fixture from `/work` by
+relative and absolute paths. Workspace writes, decoy credential reads, direct
+TCP, and both TCP and Unix-socket access to the synthetic proxy were denied.
+This establishes the offline command path, but does not identify why either
+authenticated run returned the wrong answer.
+
+The synthetic CLI accepted `--ignore-user-config` with a deliberately invalid
+user config and retained the explicit model, reasoning and sandbox settings
+used for the test. The loopback server did not observe the synthetic credential
+in its requests, so compatibility with the authenticated execution path was
+not established. The launcher keeps its existing configuration behavior.
+
+Smoke evidence also records a fixed `command_result`: `no-command`,
+`command-succeeded`, `command-failed`, `command-incomplete`, or
+`mixed-command-outcomes`. It does not retain command IDs, text or output.
+This diagnostic does not replace any existing smoke acceptance check.

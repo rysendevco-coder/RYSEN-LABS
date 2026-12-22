@@ -324,10 +324,15 @@ SMOKE_TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "r
 SMOKE_RESPONSE_RESULTS = {
     "match", "missing-response", "malformed-events", "response-mismatch", "final-event-disagreement",
 }
+SMOKE_COMMAND_RESULTS = {
+    "no-command", "command-failed", "command-succeeded", "command-incomplete", "mixed-command-outcomes",
+}
 
 
 def parse_smoke_response(stdout, final_message):
     turns, usage, last_agent = 0, {}, None
+    command_results = set()
+    pending_commands = set()
     malformed = False
     for line in stdout.split("\n"):
         if not line.strip():
@@ -349,11 +354,26 @@ def parse_smoke_response(stdout, final_message):
                     value = data.get(key)
                     if type(value) is int and value >= 0:
                         usage[key] = value
-        elif event["type"] == "item.completed":
+        elif event["type"] in {"item.started", "item.completed"}:
             item = event.get("item")
             if not isinstance(item, dict) or not isinstance(item.get("type"), str):
                 malformed = True
-            elif item["type"] == "agent_message":
+            elif item["type"] == "command_execution":
+                item_id = item.get("id")
+                if not isinstance(item_id, str) or not item_id:
+                    command_results.add("command-incomplete")
+                elif event["type"] == "item.started":
+                    pending_commands.add(item_id)
+                else:
+                    pending_commands.discard(item_id)
+                    status, code = item.get("status"), item.get("exit_code")
+                    if status == "failed" or (type(code) is int and code != 0):
+                        command_results.add("command-failed")
+                    elif status == "completed" and type(code) is int and code == 0:
+                        command_results.add("command-succeeded")
+                    else:
+                        command_results.add("command-incomplete")
+            elif event["type"] == "item.completed" and item["type"] == "agent_message":
                 message = item.get("text")
                 if turns or not isinstance(message, str) or not message.strip():
                     malformed = True
@@ -370,7 +390,11 @@ def parse_smoke_response(stdout, final_message):
         result = "response-mismatch"
     else:
         result = "match"
-    return turns, usage, result
+    if pending_commands:
+        command_results.add("command-incomplete")
+    command_result = ("mixed-command-outcomes" if len(command_results) > 1
+                      else next(iter(command_results), "no-command"))
+    return turns, usage, result, command_result
 
 
 def smoke_payload(mode, model, env):
@@ -420,11 +444,11 @@ def smoke_payload(mode, model, env):
             final_message = final_path.read_text(encoding="utf-8")
         except (FileNotFoundError, UnicodeDecodeError):
             final_message = None
-        turns, usage, response_result = parse_smoke_response(result.stdout, final_message)
+        turns, usage, response_result, command_result = parse_smoke_response(result.stdout, final_message)
     smoke_validation(env)
     return {"exit_status": result.returncode, "turns_completed": turns,
             "result_match": response_result == "match", "response_result": response_result,
-            "usage": usage, "credential_mount_denied_after": True}
+            "command_result": command_result, "usage": usage, "credential_mount_denied_after": True}
 
 
 def worker(host_net, mode="egress", model=""):
@@ -554,6 +578,7 @@ def run(state, dedicated, mode="egress", model=""):
                     "/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--clearenv",
                     "--uid", "65534", "--gid", "65534", "--ro-bind", "/usr", "/usr",
                     "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+                    "--symlink", "usr/bin", "/bin",
                     "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev",
                     "--dir", "/home/runner", "--ro-bind", str(binary), "/opt/codex",
                     "--ro-bind", "/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/certs/ca-certificates.crt",
@@ -616,7 +641,7 @@ def validate_payload(mode, payload):
         return
     if not isinstance(payload, dict) or set(payload) != {
         "exit_status", "turns_completed", "result_match", "response_result", "usage",
-        "credential_mount_denied_after"
+        "credential_mount_denied_after", "command_result"
     }:
         raise RuntimeError("Unexpected smoke evidence fields.")
     if (type(payload["exit_status"]) is not int or type(payload["turns_completed"]) is not int
@@ -624,6 +649,8 @@ def validate_payload(mode, payload):
             or not isinstance(payload["response_result"], str)
             or payload["response_result"] not in SMOKE_RESPONSE_RESULTS
             or payload["result_match"] != (payload["response_result"] == "match")
+            or not isinstance(payload["command_result"], str)
+            or payload["command_result"] not in SMOKE_COMMAND_RESULTS
             or payload["credential_mount_denied_after"] is not True
             or not isinstance(payload["usage"], dict)
             or not {"input_tokens", "output_tokens"} <= payload["usage"].keys()

@@ -6,6 +6,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Fixed
 
+- Added the conventional /bin shell alias inside the isolated capsule and recorded fixed command outcome categories in smoke evidence.
+
 - Validate the Codex CLI final message separately from intermediate agent commentary and record only a fixed response diagnostic.
 
 - Limited the authenticated smoke model subprocess to 45 seconds and required valid input and output token counts for acceptance. Documented versioned launcher installation and renewal of device sign-in evidence after launcher changes.
