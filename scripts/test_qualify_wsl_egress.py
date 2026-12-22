@@ -100,25 +100,29 @@ class AccountEvidenceTests(unittest.TestCase):
 class SmokeAcceptanceTests(unittest.TestCase):
     def test_model_subprocess_has_45_second_deadline(self):
         events = [
-            {"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 3}},
             {"type": "item.completed", "item": {"type": "agent_message", "text": "RYSEN_SMOKE_OK"}},
+            {"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 3}},
         ]
         with (patch.object(egress.Path, "write_text"),
               patch.object(egress.Path, "is_file", return_value=True),
+              patch.object(egress.Path, "read_text", return_value="RYSEN_SMOKE_OK\n"),
+              patch.object(egress.tempfile, "TemporaryDirectory") as private,
               patch.object(egress, "smoke_validation") as isolation_check,
               patch.object(egress.subprocess, "run") as run):
+            private.return_value.__enter__.return_value = "/tmp/private"
             run.return_value.returncode = 0
             run.return_value.stdout = "\n".join(map(json.dumps, events))
             payload = egress.smoke_payload("smoke", "gpt-6-luna", {})
         model_calls = [call for call in run.call_args_list if "exec" in call.args[0]]
         self.assertEqual(len(model_calls), 1)
         self.assertEqual(model_calls[0].kwargs["timeout"], 45)
+        self.assertIn("--output-last-message", model_calls[0].args[0])
         self.assertEqual(isolation_check.call_count, 2)
         egress.validate_payload("smoke", payload)
         self.assertEqual(payload["usage"], {"input_tokens": 12, "output_tokens": 3})
 
     def test_success_requires_both_nonnegative_integer_token_counts(self):
-        payload = {"exit_status": 0, "turns_completed": 1, "result_match": True,
+        payload = {"exit_status": 0, "turns_completed": 1, "result_match": True, "response_result": "match",
                    "credential_mount_denied_after": True}
         for usage in ({}, {"input_tokens": 12}, {"output_tokens": 3},
                       {"input_tokens": 12, "output_tokens": True},
@@ -130,3 +134,53 @@ class SmokeAcceptanceTests(unittest.TestCase):
         egress.validate_payload("smoke", dict(payload, usage={
             "input_tokens": 12, "output_tokens": 3, "cached_input_tokens": 0,
         }))
+
+
+    def test_final_response_cases(self):
+        def message(text):
+            return {"type": "item.completed", "item": {"type": "agent_message", "text": text}}
+
+        expected = "RYSEN_SMOKE_OK"
+        complete = {"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 3}}
+        cases = [
+            ("exact", [message(expected)], expected, "match"),
+            ("edge whitespace", [message("   " + expected + "\n")], "\n" + expected, "match"),
+            ("commentary then exact final", [message("Reading the file"), message(expected)], expected, "match"),
+            ("exact before wrong final", [message(expected), message("wrong")], "wrong", "response-mismatch"),
+            ("disagreement", [message("wrong")], expected, "final-event-disagreement"),
+            ("unexpected event", [{"type": "future.event"}, message(expected)], expected, "match"),
+            ("malformed item", [{"type": "item.completed", "item": []}, message(expected)], expected,
+             "malformed-events"),
+            ("invalid message", [message({"text": expected})], expected, "malformed-events"),
+            ("missing event text", [], expected, "missing-response"),
+            ("missing final output", [message(expected)], None, "missing-response"),
+            ("incorrect response", [message("Answer: " + expected)], "Answer: " + expected,
+             "response-mismatch"),
+        ]
+        for label, events, final, want in cases:
+            with self.subTest(case=label):
+                stream = "\n".join(map(json.dumps, [*events, complete]))
+                turns, usage, result = egress.parse_smoke_response(stream, final)
+                self.assertEqual((turns, usage, result), (1, complete["usage"], want))
+        self.assertEqual(egress.parse_smoke_response("invalid-json", expected)[2], "malformed-events")
+        self.assertEqual(egress.parse_smoke_response(
+            "\n".join(map(json.dumps, [complete, message(expected)])), expected
+        )[2], "malformed-events")
+
+    def test_missing_telemetry_and_multiple_turns_cannot_pass(self):
+        message = {"type": "item.completed", "item": {"type": "agent_message", "text": "RYSEN_SMOKE_OK"}}
+        complete = {"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 3}}
+
+        def payload(events):
+            turns, usage, result = egress.parse_smoke_response(
+                "\n".join(map(json.dumps, events)), "RYSEN_SMOKE_OK"
+            )
+            return {"exit_status": 0, "turns_completed": turns, "result_match": result == "match",
+                    "response_result": result, "usage": usage, "credential_mount_denied_after": True}
+
+        with self.assertRaises(RuntimeError):
+            egress.validate_payload("smoke", payload([message, {"type": "turn.completed"}]))
+        multiple = payload([message, complete, complete])
+        egress.validate_payload("smoke", multiple)
+        with self.assertRaises(RuntimeError):
+            egress.require_smoke_success(multiple)

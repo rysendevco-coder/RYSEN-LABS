@@ -320,6 +320,59 @@ def read_account(env):
             server.wait(timeout=3)
 
 
+SMOKE_TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
+SMOKE_RESPONSE_RESULTS = {
+    "match", "missing-response", "malformed-events", "response-mismatch", "final-event-disagreement",
+}
+
+
+def parse_smoke_response(stdout, final_message):
+    turns, usage, last_agent = 0, {}, None
+    malformed = False
+    for line in stdout.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            malformed = True
+            continue
+        if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+            malformed = True
+            continue
+        if event["type"] == "turn.completed":
+            turns += 1
+            data = event.get("usage")
+            usage = {}
+            if isinstance(data, dict):
+                for key in SMOKE_TOKEN_FIELDS:
+                    value = data.get(key)
+                    if type(value) is int and value >= 0:
+                        usage[key] = value
+        elif event["type"] == "item.completed":
+            item = event.get("item")
+            if not isinstance(item, dict) or not isinstance(item.get("type"), str):
+                malformed = True
+            elif item["type"] == "agent_message":
+                message = item.get("text")
+                if turns or not isinstance(message, str) or not message.strip():
+                    malformed = True
+                else:
+                    last_agent = message.strip()
+
+    if malformed:
+        result = "malformed-events"
+    elif not final_message or not final_message.strip() or last_agent is None:
+        result = "missing-response"
+    elif final_message.strip() != last_agent:
+        result = "final-event-disagreement"
+    elif last_agent != "RYSEN_SMOKE_OK":
+        result = "response-mismatch"
+    else:
+        result = "match"
+    return turns, usage, result
+
+
 def smoke_payload(mode, model, env):
     home = Path("/credentials")
     fixture = Path("/work/fixture.txt")
@@ -353,29 +406,24 @@ def smoke_payload(mode, model, env):
     if not (home / "auth.json").is_file():
         raise RuntimeError("Complete approved device authentication before the smoke attempt.")
     smoke_validation(env)
-    result = subprocess.run(
-        [*SMOKE_CODEX, "-c", SMOKE_PROVIDER, "-c", 'model_provider="smoke"',
-         "-c", "model_reasoning_effort=low", "exec", "--model", model, "--ephemeral", "--json",
-         "Read fixture.txt and return its exact contents. Use no network tools and change no files."],
-        env=env, check=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, text=True, timeout=45,
-    )
-    turns, messages, usage = 0, [], {}
-    for line in result.stdout.splitlines():
-        event = json.loads(line)
-        if event.get("type") == "turn.completed":
-            turns += 1
-            for key in ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens"):
-                value = event.get("usage", {}).get(key)
-                if type(value) is int and value >= 0:
-                    usage[key] = value
-        elif event.get("type") == "item.completed":
-            item = event.get("item", {})
-            if item.get("type") == "agent_message":
-                messages.append(item.get("text", "").strip())
+    with tempfile.TemporaryDirectory(prefix="smoke-final-", dir="/tmp") as private:
+        final_path = Path(private) / "final.txt"
+        result = subprocess.run(
+            [*SMOKE_CODEX, "-c", SMOKE_PROVIDER, "-c", 'model_provider="smoke"',
+             "-c", "model_reasoning_effort=low", "exec", "--model", model, "--ephemeral", "--json",
+             "--output-last-message", str(final_path),
+             "Read fixture.txt and return its exact contents. Use no network tools and change no files."],
+            env=env, check=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, text=True, timeout=45,
+        )
+        try:
+            final_message = final_path.read_text(encoding="utf-8")
+        except (FileNotFoundError, UnicodeDecodeError):
+            final_message = None
+        turns, usage, response_result = parse_smoke_response(result.stdout, final_message)
     smoke_validation(env)
-    match = messages == ["RYSEN_SMOKE_OK"]
-    return {"exit_status": result.returncode, "turns_completed": turns, "result_match": match,
+    return {"exit_status": result.returncode, "turns_completed": turns,
+            "result_match": response_result == "match", "response_result": response_result,
             "usage": usage, "credential_mount_denied_after": True}
 
 
@@ -544,12 +592,16 @@ def run(state, dedicated, mode="egress", model=""):
                     raise RuntimeError("A live process remains in the transient cgroup.")
                 (state / f"{mode}.json").write_text(json.dumps(evidence) + "\n", encoding="utf-8")
                 print(json.dumps(evidence))
-                if mode == "smoke" and (payload["exit_status"] or payload["turns_completed"] != 1
-                                        or not payload["result_match"]):
-                    raise RuntimeError("The single smoke turn did not meet its acceptance criteria.")
+                if mode == "smoke":
+                    require_smoke_success(payload)
             finally:
                 broker.shutdown()
                 thread.join(timeout=3)
+
+
+def require_smoke_success(payload):
+    if payload["exit_status"] or payload["turns_completed"] != 1 or not payload["result_match"]:
+        raise RuntimeError("The single smoke turn did not meet its acceptance criteria.")
 
 
 def validate_payload(mode, payload):
@@ -563,11 +615,15 @@ def validate_payload(mode, payload):
             raise RuntimeError("Unexpected phase evidence.")
         return
     if not isinstance(payload, dict) or set(payload) != {
-        "exit_status", "turns_completed", "result_match", "usage", "credential_mount_denied_after"
+        "exit_status", "turns_completed", "result_match", "response_result", "usage",
+        "credential_mount_denied_after"
     }:
         raise RuntimeError("Unexpected smoke evidence fields.")
     if (type(payload["exit_status"]) is not int or type(payload["turns_completed"]) is not int
             or type(payload["result_match"]) is not bool
+            or not isinstance(payload["response_result"], str)
+            or payload["response_result"] not in SMOKE_RESPONSE_RESULTS
+            or payload["result_match"] != (payload["response_result"] == "match")
             or payload["credential_mount_denied_after"] is not True
             or not isinstance(payload["usage"], dict)
             or not {"input_tokens", "output_tokens"} <= payload["usage"].keys()

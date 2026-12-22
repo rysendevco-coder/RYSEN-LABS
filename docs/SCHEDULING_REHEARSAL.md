@@ -508,3 +508,17 @@ isolation and cgroup cleanup, and nonnegative integer `input_tokens` and
 and stop. Anonymous HTTPS qualification alone does not prove that authenticated
 inference works. See the [pinned transport notes](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/http-client/README.md)
 and [JSONL event guide](https://learn.chatgpt.com/docs/non-interactive-mode).
+
+The Codex CLI 0.179.0 smoke runner uses `--output-last-message` in its private
+tmpfs and corroborates that output with the last completed agent message
+before the turn completed. Earlier commentary may precede the final answer.
+After trimming edge whitespace, the final answer must still exactly match the
+fixture token. Raw agent text is discarded. Durable evidence keeps only
+`response_result` with a fixed code for a match, missing response, malformed
+events, mismatch, or disagreement between the two outputs.
+
+The first authenticated smoke at `c86d788` produced one completed turn and
+numeric usage with credential and cgroup checks passing. Its exact response
+check failed. The offline regression reproduced one way the old parser could
+reject a valid answer with preceding commentary. The original evidence does
+not identify whether that happened in the live run.
