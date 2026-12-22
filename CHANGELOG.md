@@ -6,6 +6,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Added
 
+- Added a one-shot WSL egress fixture for certificate-verified anonymous connections to the two ChatGPT-backed Codex origins.
+
 - Pinned a verified Linux Codex release and extended the WSL probe with native CLI, abrupt termination, and nested sandbox checks.
 
 - Added a synthetic Bubblewrap and systemd qualification for filesystem isolation and process cleanup on Ubuntu WSL.

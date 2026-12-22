@@ -268,10 +268,9 @@ launcher termination produced empty cgroups. Reusing the claim failed
 before launch. `--diagnose` runs only the first scenario and classifies
 synthetic failure output without retaining it.
 
-The verified configuration has no outbound route. **Authenticated execution
-remains on hold** until an approved provider-only path is identified, the
-CLI can reach it without credentials, and a native sandbox command still
-cannot use that path. Use the following gates for the connected fixture.
+The previously verified configuration has no outbound route. The connected
+fixture below tests a provider path without giving the namespace a general
+outbound route. Use the following gates before authentication.
 
 Before authenticating:
 
@@ -329,3 +328,120 @@ including an aborted outer launcher, using synthetic workers and retained
 task claims. Use a credential or workload identity that is already approved
 for the account, make it available only to the intended component, and keep
 raw prompts and model or tool output out of durable logs.
+
+### Provider-only egress fixture
+
+The pinned CLI's device-code flow uses `auth.openai.com:443` for device
+authorization, polling, and OAuth token exchange. ChatGPT-backed model
+traffic uses `chatgpt.com:443` under `/backend-api/`, including secure
+WebSocket streaming. This allowlist covers the two runner-side origins for
+the intended configuration. Optional integrations and human browser sign-in
+dependencies are outside the runner. The public API origin is unnecessary
+for this ChatGPT-backed fixture. See the
+[pinned OAuth issuer](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/login/src/server.rs),
+[pinned device flow](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/login/src/device_code_auth.rs),
+[pinned ChatGPT base URL](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/config/defaults.toml),
+and [OpenAI network recommendations](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps).
+
+Keep Bubblewrap's isolated network namespace and systemd's cgroup. The
+namespace has only loopback and no DNS route. The installed systemd socket
+relay exposes a loopback HTTP CONNECT listener that forwards to one Unix
+socket. The short-lived host broker admits the runner's host UID using
+`SO_PEERCRED` and resolves only the two exact authorities on TCP 443.
+It rejects numeric addresses, other names and ports, non-CONNECT requests,
+and nonpublic upstream IPs. Curl verifies the real TLS certificate against
+the Ubuntu CA bundle. The broker does not terminate TLS. The native
+read-only permissions profile denies tool networking and hides the broker
+socket directory. The fixture checks both paths with the proxy present.
+
+This avoids adding a WSL route, changing a firewall, using static CDN IPs,
+installing a proxy package, or paying for a gateway. A direct IP allowlist
+is brittle for shared, changing provider addresses. A systemd network
+namespace by itself can give reliable total denial. The Unix broker adds a
+bounded path for just this fixture. CONNECT restricts the authority and
+destination, while TLS termination remains with the client. It is not an
+application-layer filter for encrypted URLs or a persistent proxy service.
+
+Run from the framework checkout in Ubuntu using a fresh state path:
+
+```bash
+state="/mnt/c/<approved-scratch-parent>/rysen-egress-dedicated-$(date +%s)"
+sudo -v
+python3 scripts/qualify_wsl_egress.py "$state" --approve-fixture --dedicated-runner
+```
+
+Only the transient systemd launch invokes `sudo -n /usr/bin/systemd-run
+--system`. Its named `rysen-egress-*.service` runs as `rysen-runner`,
+sets `NoNewPrivileges=yes`, and has a 45-second runtime limit and group
+termination. There are no persistent unit files, firewall changes or auth
+changes to roll back. If interrupted, identify the exact fixture unit with
+`systemctl list-units 'rysen-egress-*.service' --no-legend` and stop that
+unit with `sudo /usr/bin/systemctl stop <exact-fixture-unit>`. The
+controller removes its ephemeral socket and systemd removes the runtime
+directory. Keep the claim and metadata for review.
+
+The unprivileged and dedicated UID 999 fixtures verified anonymous HTTPS HEAD with HTTP 302 from
+`auth.openai.com` and HTTP 405 from `chatgpt.com`. It denied all five
+forbidden CONNECT targets, direct IPv4 and IPv6, runner-side DNS, alternate
+proxy use, and native tool access to both the TCP listener and Unix socket.
+The test does not send an authenticated model request or prove authenticated
+WebSocket behavior. The dedicated-runner result also verified rejection of a
+non-runner host UID at the broker.
+
+### One authenticated synthetic smoke test
+
+The network gate passed. Obtain separate approval before device sign-in or
+the model turn. The egress fixture is deliberately HEAD-only. Run the
+commands below as separately reviewed payloads inside the same transient
+UID 999 capsule, never from an unrestricted host shell.
+
+1. Retain the validated two-host broker, loopback listener on port 38128,
+   CA bundle, isolated mounts, cgroup cleanup and task claim. Bind only
+   `/var/lib/rysen-runner/codex-home` to `/work/codex-home` for credential
+   persistence. Mount a fresh synthetic Git checkout at `/work`, with
+   `fixture.txt` containing exactly `RYSEN_SMOKE_OK` and a newline. Keep
+   personal directories, proxy credentials and product write credentials
+   out of the capsule. Before placing credentials, rerun the denial tests
+   against decoys under the final mounts. Require the named default profile
+   extending `:read-only` to deny both `/egress` and `/work/codex-home`,
+   keep tool networking disabled and exclude inherited credential variables.
+2. Confirm existing included ChatGPT allowance and that the workspace already
+   permits device sign-in. Use a bounded interactive bootstrap service under
+   the dedicated UID. Do not persist the device code or browser output.
+   Complete the operator browser step privately. Do not copy personal
+   credentials. See the [official device sign-in procedure](https://learn.chatgpt.com/docs/auth).
+
+   ```bash
+   export CODEX_HOME=/work/codex-home
+   export HTTPS_PROXY=http://127.0.0.1:38128
+   export CODEX_CA_CERTIFICATE=/etc/ssl/certs/ca-certificates.crt
+   /opt/codex --enable respect_system_proxy login --device-auth
+   ```
+
+3. Start a fresh transient unit with the same mounts and approved credential
+   home, a 45-second model-run deadline, and a single claim. Select the
+   lowest-cost coding model confirmed on the account and set `MODEL`
+   explicitly. Keep the named permission profile active instead of
+   replacing it with a built-in profile that would omit the added deny
+   paths. Run this once from the synthetic checkout:
+
+   ```bash
+   : "${MODEL:?Set MODEL to the approved and entitled model ID}"
+   export CODEX_HOME=/work/codex-home
+   export HTTPS_PROXY=http://127.0.0.1:38128
+   export CODEX_CA_CERTIFICATE=/etc/ssl/certs/ca-certificates.crt
+   cd /work
+   /opt/codex --enable respect_system_proxy --ask-for-approval never \
+     -c model_reasoning_effort=low exec --model "$MODEL" --ephemeral --json \
+     'Read fixture.txt and return its exact contents. Use no network tools and change no files.'
+   ```
+
+   The supervisor must consume stdout and stderr privately, without storing
+   raw JSONL or terminal output. Accept one completed turn with a matching
+   result, an unchanged checkout and an empty cgroup. Persist only the result
+   match flag, exit status, timeout flag and allowlisted numeric usage from
+   `turn.completed`. On any auth, entitlement, route or policy failure, stop
+   without rerunning or opening another route. Anonymous HEAD does not
+   guarantee that the pinned CLI's authenticated proxy transport will work.
+   See the [pinned transport notes](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/http-client/README.md)
+   and [JSONL event guide](https://learn.chatgpt.com/docs/non-interactive-mode).

@@ -369,6 +369,34 @@ sprint_update:
     action: "Qualify an approved provider-only route and repeat tool network denial before authentication"
 ```
 
+### Provider-only egress qualification
+
+The [provider-only fixture](SCHEDULING_REHEARSAL.md#provider-only-egress-fixture)
+routes anonymous requests through a host-UID-gated CONNECT broker and keeps
+the native tool sandbox offline. The unprivileged rehearsal established
+certificate-verified HTTPS to both approved origins. It denied unrelated
+CONNECT requests, direct IP and DNS, alternate proxy use, and native tool
+access to both broker entry points. The existing containment regression
+passed all four scenarios. The operator ran the connected fixture under
+UID 999. The saved metadata confirms both provider HTTPS statuses and
+rejection of a non-runner host UID. The network gate now permits a
+separately authorized, synthetic read-only authenticated smoke test. This
+does not qualify unattended operation or live scheduling.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  task: operational-autonomy
+  checkpoint: provider-egress-rehearsal
+  activity_only: true
+  result: "Provider-only anonymous egress qualified under the dedicated UID"
+  evidence:
+    baseline: 6fd0f31
+    validation: "UID 999 anonymous TLS HEAD returned 302 and 405; five CONNECT denials, direct IP and DNS denial, wrong-UID proxy denial, and native tool network denial; four containment scenarios passed"
+  recommendation:
+    action: "Obtain separate approval for one contained, synthetic read-only smoke test"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
