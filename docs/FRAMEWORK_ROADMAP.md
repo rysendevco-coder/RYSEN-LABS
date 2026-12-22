@@ -86,9 +86,14 @@ lessons indexing. No product features, new services or live infrastructure work.
 
 ### Rolling report
 
+Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
+and usage telemetry were unavailable. Two checkpoints reached the session cap.
+Next session should reuse the 80-test baseline. Start with C using the lowest-cost
+available coding model at low effort. Increase effort if fixture diagnosis requires it.
+
 Task A complete. A clean isolated checkout and remote develop agreed at
 d80eb37. The original checkout contains unrelated untracked work. Resume from
-the isolated develop checkout. Tasks B through E remain queued.
+the isolated develop checkout. Task B complete. Tasks C through E remain queued.
 
 From the isolated dashboard directory, run the existing environment's Python
 with `-m pytest -q -p no:cacheprovider --basetemp <fresh-scratch-path> --tb=line`.
@@ -102,11 +107,13 @@ sprint_update:
   project: rysen-labs-infrastructure
   activity_only: true
   task: autonomy-pilot
-  checkpoint: A
-  result: "Validation baseline established"
+  checkpoint: B
+  result: "Baseline and framework consistency checks passed"
   evidence:
     baseline: d80eb37
+    baseline_commit: e4bd546
+    framework: "Checker passed and 2 fixture tests passed"
     tests: "80 passed, 1 warning"
   recommendation:
-    action: "Run framework consistency checks"
+    action: "Rehearse checkpoint and handoff with temporary Git repositories"
 ```

@@ -94,3 +94,16 @@ Example: ask the Orchestrator to split a feature request into backend and Flutte
 ## Improvement Loop
 
 When the framework itself changes, update the affected docs, templates, prompts, handbooks, and [CHANGELOG.md](CHANGELOG.md). Promote reusable lessons into templates or guides so future projects start with better defaults.
+
+## Local framework validation
+
+From the repository root, use Python 3.11 or newer with Git available.
+
+```powershell
+python scripts/check_framework.py
+python -B -m unittest discover -s scripts -v
+```
+
+The checker validates relative file destinations in inline links in tracked
+Markdown, required role files, and TOML syntax under `.codex/`. It skips
+external URLs, heading anchors, and fenced examples.
