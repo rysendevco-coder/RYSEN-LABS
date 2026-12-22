@@ -303,6 +303,42 @@ sprint_update:
     action: "Approve dedicated unprivileged host identity and validate provider-only egress before the one-turn smoke test"
 ```
 
+### Dedicated runner provisioning handoff
+
+Provisioning was approved. Ubuntu requires interactive sudo authentication
+and rejected the reviewed noninteractive `useradd` before any changes.
+Read-only verification confirmed that the account, group, private state,
+and root-owned executable destination are absent. The pinned binary hash
+matched before the attempt. Resume using the
+[reviewed commands](SCHEDULING_REHEARSAL.md#approval-required-for-host-identity-and-egress)
+in an Ubuntu terminal. After the interactive sudo step, qualify the actual
+systemd service under the dedicated UID. The prior namespaced-UID evidence
+does not establish provider-only egress or credential isolation for that
+service. No authenticated smoke test has been authorized or attempted.
+
+ChatGPT sign-in can use an existing included Codex entitlement without a
+separate API key or additional service. Actual entitlement, remaining
+allowance, and any usage-based billing must be verified by the account owner
+or workspace admin before a model turn. Use device sign-in only if already
+permitted for the runner's account.
+[Authentication](https://learn.chatgpt.com/docs/auth) and
+[Codex plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+document those options.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  task: operational-autonomy
+  checkpoint: dedicated-runner-provisioning
+  activity_only: true
+  result: "Blocked by interactive Ubuntu sudo"
+  evidence:
+    baseline: c860988
+    validation: "Pinned binary checksum matched; recheck confirmed no runner account, group, or provisioning destinations"
+  recommendation:
+    action: "Complete approved provisioning at the local sudo prompt, then qualify the dedicated service without model calls"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
