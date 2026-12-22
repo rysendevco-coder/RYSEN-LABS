@@ -6,6 +6,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Added
 
+- Added a read-only account metadata mode to the dedicated WSL runner. It uses the pinned Codex App Server, verifies the Plus plan and approved model, and retains only allowlisted usage and credit fields.
+
 - Added a one-shot WSL egress fixture for certificate-verified anonymous connections to the two ChatGPT-backed Codex origins.
 
 - Pinned a verified Linux Codex release and extended the WSL probe with native CLI, abrupt termination, and nested sandbox checks.

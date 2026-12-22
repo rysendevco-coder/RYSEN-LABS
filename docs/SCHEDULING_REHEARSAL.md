@@ -388,6 +388,49 @@ The test does not send an authenticated model request or prove authenticated
 WebSocket behavior. The dedicated-runner result also verified rejection of a
 non-runner host UID at the broker.
 
+### Read-only account metadata
+
+With separate approval for authenticated account reads, use the existing device
+sign-in and dedicated UID 999 capsule. Run the following from the framework
+checkout in Ubuntu. The decoy run confirms the credential and network deny
+rules for the current launcher hash before the metadata run mounts the real
+Codex home.
+
+```bash
+set -euo pipefail
+umask 077
+base="$(mktemp -d "$HOME/.local/state/rysen-codex/metadata-XXXXXX")"
+sudo -v
+python3 scripts/qualify_wsl_egress.py "$base/decoy" \
+  --approve-fixture --dedicated-runner --mode decoy
+python3 scripts/qualify_wsl_egress.py "$base/account" \
+  --approve-fixture --dedicated-runner --mode metadata \
+  --preflight "$base/decoy/decoy.json"
+```
+
+The App Server uses stdio inside the transient cgroup with a 90-second
+runtime and termination budget. After initialization, the client sends only
+`account/read` (with proactive token refresh disabled), `model/list`, and
+`account/rateLimits/read`. Native sandbox checks run before and after those
+reads. A successful run writes only validated evidence to
+`$base/account/metadata.json`. Its account fields are the Plus plan, listed
+model IDs, remaining percentages and reset timestamps for the five-hour and
+weekly included windows, and the credit state when reported. The pinned CLI's
+[App Server protocol](https://learn.chatgpt.com/docs/app-server) does not
+make this result a guarantee of how a future turn will be billed. Treat a
+missing credit snapshot, a positive balance, or an unlimited flag as
+unresolved for the zero-spend gate. Resolve any paid fallback before inference.
+On failure, the launcher reports a fixed stage code. It discards raw CLI
+errors and account replies, and a failed run produces no metadata evidence file.
+
+The dedicated UID 999 rehearsal passed the synthetic credential check, device
+sign-in, and the three authenticated metadata reads on Linux Codex 0.179.0.
+The result reported the Plus plan, the approved model, both allowance windows
+and their reset times, and a zero credit balance at the time of the check.
+The launcher verified native sandbox denial before and after the reads and
+checked for surviving cgroup processes. This checkpoint exercised metadata
+only. An allowance or credit snapshot must be refreshed for a later smoke test.
+
 ### One authenticated synthetic smoke test
 
 The network gate passed. Obtain separate approval before device sign-in or
