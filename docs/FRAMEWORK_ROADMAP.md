@@ -339,6 +339,36 @@ sprint_update:
     action: "Complete approved provisioning at the local sudo prompt, then qualify the dedicated service without model calls"
 ```
 
+### Dedicated runner offline qualification
+
+The operator provisioned the non-login `rysen-runner` account and verified
+that a transient system service ran as UID 999. The pinned root-owned CLI and
+mode-0700 runner directories passed provisioning checks. The first service
+attempt exposed a probe bug. The runtime directory name was overwritten by a
+fixture name. The corrected probe uses the unique unit name consistently.
+
+The strict probe passed all four scenarios under the dedicated UID and the
+native read-only sandbox. It denied five synthetic credential paths and
+synthetic process metadata. The validated JSONL contained only allowlisted
+metadata, and replay was refused on the original claim. No provider route
+was enabled in the offline namespace. Provider-only connectivity and tool
+network denial with that route present still need qualification.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  task: operational-autonomy
+  checkpoint: dedicated-runner-offline-qualification
+  activity_only: true
+  result: "Dedicated UID and offline containment qualified"
+  evidence:
+    baseline: 378e94d
+    uid: 999
+    validation: "Validated four dedicated lifecycle outcomes, five denied credential paths per scenario, synthetic process metadata denial, allowlisted logging, and replay refusal"
+  recommendation:
+    action: "Qualify an approved provider-only route and repeat tool network denial before authentication"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 

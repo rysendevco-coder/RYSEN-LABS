@@ -247,12 +247,36 @@ checkout and isolated Codex home. Grant no supervisor control or product
 write credentials to the worker. Avoid adding sudoers rules or a persistent
 user service.
 
+### Verified dedicated service
+
+The operator provisioned `rysen-runner` as UID 999 and ran the strict
+fixture using systemd's system manager. From Ubuntu, an operator with sudo
+can reproduce the isolated fixture without running Python as root:
+
+```bash
+sudo -v
+python3 scripts/qualify_wsl_boundary.py /mnt/c/<new-scratch-path> \
+  --approve-fixture --require-native-sandbox --dedicated-runner
+```
+
+The controller runs as the operator. Only transient service creation and
+control require sudo. The service binds the root-owned pinned binary and a
+unique runtime directory, mounts a private tmpfs, and uses a fresh synthetic
+Codex home. The native tool check denied five synthetic files and a decoy
+process's environment metadata. Timeout, STOP, interruption and abrupt
+launcher termination produced empty cgroups. Reusing the claim failed
+before launch. `--diagnose` runs only the first scenario and classifies
+synthetic failure output without retaining it.
+
+The verified configuration has no outbound route. **Authenticated execution
+remains on hold** until an approved provider-only path is identified, the
+CLI can reach it without credentials, and a native sandbox command still
+cannot use that path. Use the following gates for the connected fixture.
+
 Before authenticating:
 
-1. Repeat the strict synthetic probe under that identity and the final
-   supervisor. The current probe uses a user unit; its service profile must
-   be applied to the approved system unit before claiming host-UID parity.
-   Use the final mount set and separately verify approved provider-only
+1. Repeat the strict synthetic probe with the final mount set and network
+   policy. Separately verify approved provider-only
    egress and tool network denial with synthetic traffic. An operator must
    supply a reviewed proxy or host rule for the actual provider; no egress
    rule is assumed. Retest STOP, timeout, launcher death, and claim replay.

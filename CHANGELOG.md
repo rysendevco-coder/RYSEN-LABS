@@ -30,6 +30,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Fixed
 
+- Qualified the dedicated WSL system service and corrected its synthetic runtime directory binding.
+
 - Added a private temporary filesystem to the WSL fixture so nested Codex read-only sandboxing can initialize without host mounts.
 
 - Reject inline validation sequences for automatic checkpoint completion so later commands cannot mask earlier failures.
