@@ -107,3 +107,6 @@ python -B -m unittest discover -s scripts -v
 The checker validates relative file destinations in inline links in tracked
 Markdown, required role files, and TOML syntax under `.codex/`. It skips
 external URLs, heading anchors, and fenced examples.
+
+See the [offline scheduling rehearsal](docs/SCHEDULING_REHEARSAL.md) for
+testing scheduler controls with a local fixture.

@@ -164,6 +164,37 @@ sprint_update:
     action: "Authorize an isolated branch for the README status and validation update"
 ```
 
+### Session handoff
+
+- Product baseline checkpoint `208953e`. The MotorMinder README proposal is
+  ready for explicit product branch authorization.
+- The second checkpoint validates the [offline scheduling rehearsal](SCHEDULING_REHEARSAL.md).
+  Seven framework fixture tests passed, including five scheduling scenarios.
+  Recovery preserves task claims, blocks replay, and requires a reviewed retry
+  after interruption. The fixture uses a fixed local worker and no model calls.
+- This session used GPT-6.2 Sol for approximately six minutes. Reasoning
+  effort, session token usage, and account allowance telemetry were unavailable.
+  The fixture incurred no model usage. Two checkpoints reach the session limit.
+- Next eligible framework work is review of the real host's process-tree and
+  credential isolation design. The supervised MotorMinder checkpoint remains
+  gated by branch authorization. Use the lowest-cost available coding model
+  at low effort for the README task once authorized.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  activity_only: true
+  task: operational-autonomy
+  checkpoint: scheduling-fixture
+  result: "Offline scheduling controls passed"
+  evidence:
+    baseline: 5ced15e
+    tests: "7 framework tests passed, including 5 scheduler tests"
+    tooling: "Installed codex-cli 0.178.0-alpha.5 help verified against official noninteractive guide"
+  recommendation:
+    action: "Review process-tree containment and obtain product branch authorization"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 

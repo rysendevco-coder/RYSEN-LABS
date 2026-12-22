@@ -6,6 +6,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Added
 
+- Added an offline fixture for scheduling isolation, approval, timing, duplicate prevention, logging, interruption, and stop controls.
+
 - Added offline checks for framework Markdown file links, role files, and Codex TOML.
 
 - Added the `rysen-labs-dashboard` FastAPI project for a read-only ZimaBoard operations dashboard.
