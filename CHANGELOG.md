@@ -6,6 +6,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Added
 
+- Added an Ubuntu WSL process-group and credential-free environment probe for the offline scheduling rehearsal.
+
 - Added an offline fixture for scheduling isolation, approval, timing, duplicate prevention, logging, interruption, and stop controls.
 
 - Added offline checks for framework Markdown file links, role files, and Codex TOML.

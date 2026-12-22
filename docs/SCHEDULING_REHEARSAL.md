@@ -66,3 +66,50 @@ provider-specific arguments at the launch boundary. Installed help lists
 Ollama and LM Studio; provider startup, model support, performance, and token
 reporting remain unverified. Defer those measurements until the local AI
 workstation is operational. This rehearsal creates no live schedule.
+
+## Ubuntu WSL runner evaluation
+
+Ubuntu WSL2 booted as UID 1000 on kernel `6.18.33.2-microsoft-standard-WSL2`
+with systemd and cgroup v2. `systemd-run --user --scope --quiet /usr/bin/true`
+succeeded. No native `codex` was on the probed shell's PATH.
+
+Run `python3 scripts/probe_wsl_runner.py` inside Ubuntu. On timeout, STOP,
+and simulated interruption, the probe killed a fixed worker and its forked
+child, both of which ignored SIGTERM. The worker received only an explicit
+environment allowlist and a temporary HOME. Synthetic stdout and stderr were
+discarded and only fixed status messages were captured. The framework fixture
+separately verifies stale-lock review and duplicate-claim preservation.
+Process groups cover cooperating descendants. A child can create a new session
+and escape the group. The optional `--cgroup` probe started a transient
+user-level systemd unit with a two-second runtime limit and control-group
+termination. Its detached child was also terminated. The probe installed no
+unit files or timers. Test the real adapter's STOP and host-interruption path
+against its cgroup before launching a model.
+
+The environment allowlist does not restrict file access. Before authenticating,
+provision an approved dedicated runner identity and isolated Codex home, verify
+that personal WSL and Windows credential stores and product write credentials
+are inaccessible to the worker, and keep its working directory separate. Use
+metadata-only logs for the first run. Raw JSONL, stderr, prompts, and command
+output can contain sensitive data. Select and validate only expected numeric
+usage fields for durable logs. Missing usage is unknown.
+
+Windows CLI help confirmed stdin-based `codex login --with-api-key` and
+`--with-access-token`, plus `--device-auth` and `login status`.
+The [Codex non-interactive guide](https://learn.chatgpt.com/docs/non-interactive-mode)
+documents saved authentication and unattended CI authentication.
+[Workload identity federation](https://developers.openai.com/api/docs/guides/workload-identity-federation)
+is another documented option when already provisioned. Use only an existing
+approved credential and entitlement. Device auth is a human sign-in bootstrap.
+No credential stores, tokens, or login status were inspected. Usage events
+are turn totals. No supported account-headroom signal was verified for this
+`exec` setup. A rate-limit failure or unknown authorization should stop the
+smoke test without automatic retries.
+
+For one authenticated test, verify the native CLI version and flags on the
+target host, confirm the existing account and model entitlement, finish host
+isolation checks, and run a synthetic read-only prompt with
+`--ask-for-approval never` ahead of `exec` and `--sandbox read-only`.
+Keep policy and rule loading intact. Verify the command completes, persists
+only allowlisted metadata, and leaves no descendants. No authentication
+or live scheduling was enabled during runner evaluation.

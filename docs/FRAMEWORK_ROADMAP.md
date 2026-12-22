@@ -195,6 +195,32 @@ sprint_update:
     action: "Review process-tree containment and obtain product branch authorization"
 ```
 
+### WSL runner and product adoption
+
+The Ubuntu WSL2 probe passed worker and child cleanup on timeout, STOP and
+simulated interruption. The transient systemd unit also terminated a detached
+descendant. The probe verified a clean environment allowlist and suppressed
+synthetic private output. No model or credentials were used. The
+[runner evaluation](SCHEDULING_REHEARSAL.md#ubuntu-wsl-runner-evaluation)
+records the remaining isolation, authentication and usage prerequisites.
+
+MotorMinder README changes are authorized on develop in an isolated checkout.
+Keep the original Garage Files work untouched. Reconcile the product
+checkpoint against its separate Git history.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  activity_only: true
+  task: operational-autonomy
+  checkpoint: wsl-runner
+  result: "Synthetic Linux runner probes passed"
+  evidence:
+    validation: "WSL2 process group timeout, STOP and interruption plus detached cgroup child cleanup"
+  recommendation:
+    action: "Verify dedicated host identity, native CLI and credential boundary before an authenticated smoke test"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
