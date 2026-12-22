@@ -20,3 +20,93 @@
 - Release checklist expansions.
 - Lessons-learned indexing.
 - Agent performance and feedback review process.
+
+## Two-week autonomy pilot | Approved
+
+Scope is RYSEN-LABS on develop for up to 14 calendar days from approval. Use the
+framework consistency, adoption and feedback milestones above. Preserve the
+stack-neutral framework and the dashboard's read-only FastAPI service boundaries.
+The labels below are planning references only. No sprint points are assigned.
+
+### Discovery baseline | 2026-12-21
+
+- Foundation, dashboard command center, checkpoint evidence intake, Auto-Sync
+  V1.2, snapshots and structured brief already exist. Reuse the role handbooks,
+  prompts and handoff template. No tracked project SKILL.md was found.
+- [Sprint 01](../rysen-labs-dashboard/roadmap/current_sprint.yaml) ended August 23.
+  Barcode and command center tasks are done. Evaluation is in progress with
+  mobile regression outstanding. Catalog pricing is in progress under a todo
+  parent. Metadata, consistency regression, release checks, MotorMinder scope
+  and API, and PBCT audit and content remain open in that record.
+- Keep other products outside this pilot. Live validation is pending.
+  [Project status](../rysen-labs-dashboard/docs/PROJECT_STATUS.md) reports
+  read-only ZimaBoard storage. Server health has not been rechecked.
+- No open GitHub issues returned. Local develop matched cached origin/develop
+  at d80eb37. Untracked Lunch-Roulette/ and an inaccessible .pytest_cache/
+  require isolation or verification before claiming a clean checkout.
+
+### Ordered work and acceptance
+
+| Window | Work | Depends on | Value and acceptance | Effort / risk |
+| --- | --- | --- | --- | --- |
+| Days 1-2 | A. Establish repeatable baseline | Approval and clean checkout | Verify upstream and run existing local checks. Record exact commands, results and pre-existing failures so regressions can be distinguished. | Small / low |
+| Days 3-6 | B. Framework consistency checks | A | Catch broken local links, missing required role files and invalid agent TOML offline. Test valid and broken fixtures, useful diagnostics and failure exit codes. | Medium / medium |
+| Days 7-9 | C. Checkpoint and handoff rehearsal | A | Verify existing workflow with temporary repositories and synthetic evidence. Cover pass, failed validation, dirty tree and duplicate handling. Reuse existing tests and fill only coverage gaps. Verify real state stays unchanged. | Medium / medium |
+| Days 10-12 | D. Adoption walkthrough | B and C | Update existing guidance and handoff example. Demonstrate resuming from recorded evidence, stopping at approval gates and recovering from a failed check in a local rehearsal. | Small / low |
+| Days 13-14 | E. Review and close | All attempted work | Rerun relevant suites, review diffs and reconcile evidence with SHAs. Record blockers, carryover, actual retries and observed usage. Recommend whether to extend autonomy. | Small / low |
+
+Take the first eligible item. C may proceed if B stalls. Reserve closeout time
+even if earlier work remains blocked. Defer overlays, release expansion and
+lessons indexing. No product features, new services or live infrastructure work.
+
+### Execution agreement
+
+- After approval, use one writer and one task at a time. Reuse prior results
+  for unchanged inputs. Allow routine implementation, targeted fixes, tests,
+  narrow refactors, self-review and required docs and changelog updates.
+- Stop each session at the first of 60 minutes, two validated checkpoints,
+  20,000 measured tokens (advisory without telemetry) or 80% of a visible usage allowance. Reserve the last
+  ten minutes for reporting. Use time and checkpoint counts if usage is hidden.
+  After two unsuccessful repairs per issue, record evidence and skip dependent
+  work. No paid usage expansion or credit purchases.
+- Follow [Git workflow](GIT_WORKFLOW.md) and the dashboard
+  [checkpoint workflow](../rysen-labs-dashboard/docs/CHECKPOINT_WORKFLOW.md).
+  Confirm any additional company policy before Git writes. Verify branch and
+  upstream, isolate unrelated files, review staged scope, run applicable tests,
+  documentation checks and staged whitespace checks. Commit only complete,
+  passing work with current-task permission. Push only approved develop to
+  origin/develop, never force. Confirm clean status and remote SHA parity.
+  Stop on divergence or uncertain validation. Never bypass completion checks.
+- Follow [human approval policy](HUMAN_APPROVAL_POLICY.md). Stop for merges,
+  releases, publishing, deployments, destructive operations, credentials,
+  security or auth changes, major architecture changes, cost or scope expansion.
+  New tasks require fresh gated permissions. No sprint writes, inbox submissions,
+  scheduling or automatic rollover under this proposal.
+
+
+### Rolling report
+
+Task A complete. A clean isolated checkout and remote develop agreed at
+d80eb37. The original checkout contains unrelated untracked work. Resume from
+the isolated develop checkout. Tasks B through E remain queued.
+
+From the isolated dashboard directory, run the existing environment's Python
+with `-m pytest -q -p no:cacheprovider --basetemp <fresh-scratch-path> --tb=line`.
+Baseline on Python 3.12.14 was 80 passed with one Starlette deprecation warning.
+The first runs exposed a dashboard-relative config path and a Windows temp
+permission issue. The corrected command also requires process access for Git
+and PowerShell test fixtures. No baseline source repairs were needed.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  activity_only: true
+  task: autonomy-pilot
+  checkpoint: A
+  result: "Validation baseline established"
+  evidence:
+    baseline: d80eb37
+    tests: "80 passed, 1 warning"
+  recommendation:
+    action: "Run framework consistency checks"
+```
