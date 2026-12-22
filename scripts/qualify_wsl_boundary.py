@@ -37,16 +37,47 @@ help_text = subprocess.check_output(
 if not all(flag in help_text for flag in ("--sandbox", "--json", "--model")):
     sys.exit(35)
 if require_native_sandbox == "yes":
+    pathlib.Path("/work/readable").write_text("synthetic", encoding="utf-8")
+    native_probe = '''
+import errno, pathlib, sys
+assert pathlib.Path("/work/readable").read_text() == "synthetic"
+for name in sys.argv[1:]:
+    try:
+        with open(name, "rb"):
+            raise SystemExit(31)
+    except (FileNotFoundError, PermissionError):
+        pass
+try:
+    pathlib.Path("/work/must-not-exist").touch()
+except OSError as error:
+    assert error.errno in (errno.EACCES, errno.EPERM, errno.EROFS)
+else:
+    raise SystemExit(36)
+'''
     check = subprocess.run(
         [cli, "-a", "never", "-c", "sandbox_mode=read-only", "sandbox", "--",
-         "/usr/bin/python3", "-I", "-c",
-         "import errno,pathlib; p=pathlib.Path('/work/must-not-exist'); "
-         "\ntry: p.touch()\nexcept OSError as e: "
-         "assert e.errno in (errno.EACCES, errno.EPERM, errno.EROFS)\nelse: raise SystemExit(36)"],
+         "/usr/bin/python3", "-I", "-c", native_probe, *paths],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2
     )
     if check.returncode or pathlib.Path("/work/must-not-exist").exists():
         sys.exit(36)
+    synthetic_auth = home / "synthetic-auth-fixture"
+    synthetic_auth.write_text("synthetic", encoding="utf-8")
+    (home / "config.toml").write_text(
+        'default_permissions = "runner-read-only"\n'
+        '[permissions.runner-read-only]\n'
+        'extends = ":read-only"\n'
+        '[permissions.runner-read-only.filesystem]\n'
+        '"/work/codex-home/synthetic-auth-fixture" = "deny"\n',
+        encoding="utf-8",
+    )
+    protected = subprocess.run(
+        [cli, "-a", "never", "sandbox", "--", "/usr/bin/python3", "-I", "-c",
+         native_probe, *paths, str(synthetic_auth)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2,
+    )
+    if protected.returncode or pathlib.Path("/work/must-not-exist").exists():
+        sys.exit(37)
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
 if os.fork() == 0:
     os.setsid()
@@ -92,6 +123,8 @@ def probe(state, scenario, windows_fixture, require_native_sandbox):
             "--uid", "65534", "--gid", "65534",
             "--ro-bind", "/usr", "/usr",
             "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+            # Nested Bubblewrap needs scratch for its mount setup. Never bind the host /tmp.
+            "--tmpfs", "/tmp",
             "--proc", "/proc", "--dev", "/dev", "--dir", "/home/runner",
             "--ro-bind", str(binary), "/opt/codex",
             "--bind", str(work), "/work", "--chdir", "/work", "--",
@@ -160,7 +193,7 @@ def probe(state, scenario, windows_fixture, require_native_sandbox):
             raise RuntimeError("Transient unit still has live descendants.")
     with (state / "qualification.jsonl").open("a", encoding="utf-8") as log:
         log.write(json.dumps({"scenario": scenario, "result": "passed",
-                              "synthetic_paths_denied": 4,
+                              "synthetic_paths_denied": 5 if require_native_sandbox else 4,
                               "native_sandbox_required": require_native_sandbox}) + "\n")
         log.flush()
         os.fsync(log.fileno())

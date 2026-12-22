@@ -276,6 +276,33 @@ sprint_update:
     action: "Resolve the nested sandbox failure and verify dedicated host identity before authentication"
 ```
 
+### WSL isolation blocker resolved in the synthetic runner
+
+The outer filesystem was missing `/tmp`. A private tmpfs fixed the nested
+mount failure without changing host settings. The strict fixture verified
+read-only workspace access, denial of writes and five synthetic credential
+paths, and cgroup cleanup on timeout, STOP, interruption, and abrupt launcher
+death. The original claim refused replay. See the
+[runner decision and proposed host commands](SCHEDULING_REHEARSAL.md#runner-alternatives).
+
+GO for offline runner qualification. NO-GO for authenticated unattended
+execution pending approval of the dedicated host identity, qualification of
+the final egress policy, and a separately approved single read-only smoke test.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  task: operational-autonomy
+  checkpoint: nested-sandbox-resolution
+  activity_only: true
+  result: "Composed offline sandbox passed; authenticated runner still gated"
+  evidence:
+    baseline: 675ab29
+    validation: "Before/after private tmpfs diagnosis; four strict lifecycle scenarios passed, five synthetic credential paths denied per scenario, original claim refused replay"
+  recommendation:
+    action: "Approve dedicated unprivileged host identity and validate provider-only egress before the one-turn smoke test"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 

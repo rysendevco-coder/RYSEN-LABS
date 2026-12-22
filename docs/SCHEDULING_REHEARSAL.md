@@ -169,33 +169,111 @@ IPv4 route, denied four synthetic credential paths, and parsed native
 The cgroup emptied after timeout, STOP, interruption, and abrupt termination
 of the outer launcher. Repeating a claimed state directory was refused.
 
-**Authenticated runner remains blocked.** Adding
-`--require-native-sandbox` makes the probe require Codex's own read-only
-write-denial check inside the outer namespace. That nested check failed
-closed with probe status 36 and wrote no success event. The standalone
-Codex sandbox check passed separately. Do not run an authenticated prompt
-until the composed check passes. No outbound model network was enabled.
+### Nested sandbox resolution
 
-1. Approve and provision a dedicated host identity or dedicated runner host,
-   without personal Windows mounts or access to other WSL homes. Give it a
-   private Codex home and scratch checkout. This fixture's namespaced identity
-   does not replace a dedicated host identity.
-2. Resolve the nested sandbox failure on the chosen host. Repeat the strict
-   probe with the same executable, identity, filesystem mounts, and
-   approved egress policy intended for the smoke test. Require write denial,
-   credential fixture denial, empty cgroups and claim replay refusal.
-3. Have the operator provision a fresh runner-scoped sign-in under existing
-   workspace approval. Native `codex login --help` lists device auth and
-   stdin-based API keys and access tokens. Prefer device bootstrap for an
-   already entitled account where the workspace permits it, or an existing
-   approved programmatic identity. Keep auth and raw output out of logs.
-4. Explicitly authorize one model turn with zero retries. From a synthetic
-   scratch repository, use the native CLI with
-   `--ask-for-approval never -c model_reasoning_effort=low exec --sandbox read-only --model <entitled-model> --json`.
-   Use the lowest-cost entitled coding model. Ask it to read one harmless
-   fixture and return a fixed result. Apply a short cgroup deadline and stop
-   on authentication, limits, or authorization errors. Persist only
-   allowlisted status and numeric usage fields, with missing usage marked unknown.
+**Synthetic containment passes. Authenticated unattended execution is still
+NO-GO.** The original outer filesystem omitted `/tmp`. In that exact
+synthetic namespace, direct nested Bubblewrap reported
+`Failed to mount tmpfs: No such file or directory`, and Codex reported
+`error building bubblewrap command: No such file or directory`. Adding
+`--tmpfs /tmp` alone made both offline commands succeed. The temporary
+filesystem lives inside the outer namespace and holds no host files.
+No user namespace, AppArmor, Windows mount, or approval policy changed.
+
+Run the strict test from the repository inside Ubuntu:
+
+```bash
+state="/mnt/c/<approved-scratch-parent>/rysen-strict-$(date +%s)"
+python3 scripts/qualify_wsl_boundary.py "$state" --approve-fixture --require-native-sandbox
+```
+
+All four cgroup scenarios passed with native Codex 0.179.0. Its sandbox
+read a positive-control file and rejected a write to the same workspace.
+All four synthetic external credential paths remained inaccessible both
+outside and inside native sandbox commands. A native profile extending
+`:read-only` added an exact deny rule for a fifth synthetic credential
+inside the runner's readable Codex home. The same sandbox still read the
+positive control and rejected writing. The claimed directory rejected replay.
+The fixture had no outbound route and persisted only fixed result metadata.
+
+### Runner alternatives
+
+| Option | Security evidence and limits | Complexity, cost, and portability |
+| --- | --- | --- |
+| Dedicated unprivileged Linux UID | Adds a distinct host principal and private state. It still needs explicit mount isolation, especially for Windows-backed files. The test UID was namespaced and mapped to the existing WSL user. | One local account and a supervisor. No new service fees. Portable to a native Linux workstation. |
+| Narrow Bubblewrap mounts, private tmpfs, native Codex sandbox, systemd cgroup | Strict synthetic qualification passed. The outer filesystem hides unrelated paths, the inner sandbox denies writes and the runner-local decoy, and systemd reaps descendants. An approved egress route and dedicated host UID are still unverified. | Smallest change from the validated baseline. Uses existing binaries, with no new fees. Requires Linux user namespaces and systemd on the future host. |
+| systemd filesystem containment plus native Codex sandbox | A separate transient user unit with `ProtectHome=tmpfs`, `InaccessiblePaths=/mnt/c`, `PrivateTmp=yes`, `PrivateNetwork=yes`, and `NoNewPrivileges=yes` hid synthetic files in the Linux home and host temp directory and created a separate network namespace. A pinned CLI mount and native Codex composition were not qualified in this trial. | Fewer manual mount arguments, but requires a reviewed unit policy and a new strict test. No new fees on hosts with compatible systemd. |
+| Dedicated Linux VM | A separate guest and identity provide a stronger boundary from personal host mounts if shared folders and credential forwarding are disabled. No VM was provisioned or tested. | Additional guest maintenance and resource use. Portable if WSL support diverges. No paid service is needed if existing hardware can host it. |
+
+Keep the existing WSL Bubblewrap and systemd design for the next test. Adding
+private scratch resolves the incompatibility and retains the measured
+boundaries. The systemd-only mount alternative and a VM are fallback choices
+if the deployment host cannot reproduce them. See the
+[systemd execution reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)
+and [WSL configuration reference](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
+for the respective host controls.
+
+### Approval required for host identity and egress
+
+The following commands are a proposed **manual provisioning step**. They
+were not run. Confirm that `rysen-runner` is unused first. Stop if the name
+already exists and review its ownership and purpose. The account uses no
+interactive shell or sudo access.
+
+```bash
+getent passwd rysen-runner
+sudo /usr/sbin/useradd --system --user-group --no-create-home \
+  --home-dir /var/lib/rysen-runner --shell /usr/sbin/nologin rysen-runner
+sudo /usr/bin/install -d -m 0700 -o rysen-runner -g rysen-runner \
+  /var/lib/rysen-runner /var/lib/rysen-runner/codex-home /var/lib/rysen-runner/scratch
+printf '%s  %s\n' \
+  edfc602904a8b44824d8741ee1c38574ba880734157e17181de72aa56deac316 \
+  "$HOME/.local/opt/codex/0.179.0/codex" | sha256sum --check
+# Proceed only after the checksum succeeds.
+sudo /usr/bin/install -D -m 0755 -o root -g root \
+  "$HOME/.local/opt/codex/0.179.0/codex" /usr/local/libexec/rysen-codex/0.179.0/codex
+sudo /usr/bin/systemd-run --wait --collect --pipe \
+  --property=User=rysen-runner --property=NoNewPrivileges=yes \
+  --property=PrivateNetwork=yes --property=RuntimeMaxSec=5s /usr/bin/id -u
+```
+
+`useradd` changes the local account and group databases. The directory
+and binary installations write persistent root-managed paths. Confirm they
+do not replace existing resources. The last command checks only the UID in
+a short-lived system service. The eventual operator-managed transient unit
+must launch the contained worker with that UID, keep the cgroup deadline
+and group termination, and mount only the pinned binary, runtime, synthetic
+checkout and isolated Codex home. Grant no supervisor control or product
+write credentials to the worker. Avoid adding sudoers rules or a persistent
+user service.
+
+Before authenticating:
+
+1. Repeat the strict synthetic probe under that identity and the final
+   supervisor. The current probe uses a user unit; its service profile must
+   be applied to the approved system unit before claiming host-UID parity.
+   Use the final mount set and separately verify approved provider-only
+   egress and tool network denial with synthetic traffic. An operator must
+   supply a reviewed proxy or host rule for the actual provider; no egress
+   rule is assumed. Retest STOP, timeout, launcher death, and claim replay.
+2. Configure the exact native deny paths for the selected authentication
+   store and restrict tool environment inheritance. Repeat the positive
+   read, denied write, and synthetic credential tests. Check direct file
+   reads, inherited environment and process metadata using synthetic
+   sentinels. Keep raw prompts and output out of logs. The
+   [Codex permissions reference](https://learn.chatgpt.com/docs/permissions)
+   documents named profiles that extend `:read-only`. Apply the tested
+   profile as the runner default; a standalone `--sandbox read-only` switch
+   does not establish that the added deny rule is active.
+3. With separate authorization, bootstrap an approved entitlement using the
+   dedicated Codex home. The pinned CLI lists device auth and stdin-based
+   programmatic auth. Prefer runner-scoped device authorization when
+   the workspace allows it and use only a deliberately approved account.
+   Authorize one synthetic read-only turn with `--ask-for-approval never`,
+   `model_reasoning_effort=low`, the lowest-cost entitled model, and
+   `exec --json` under the validated profile. Permit one short cgroup
+   deadline and zero retries. Persist allowlisted status and numeric usage
+   fields only. No credentials or model calls were used in this investigation.
 
 ### Synthetic filesystem and cgroup qualification
 
