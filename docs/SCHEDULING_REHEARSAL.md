@@ -431,60 +431,80 @@ The launcher verified native sandbox denial before and after the reads and
 checked for surviving cgroup processes. This checkpoint exercised metadata
 only. An allowance or credit snapshot must be refreshed for a later smoke test.
 
+### Install and qualify a versioned launcher
+
+A host operator must approve installation separately. From a clean Ubuntu
+checkout, set `revision` to the full validated commit and `expected_sha256`
+to the published SHA-256 of its launcher Git blob. Use a new directory per
+revision and invoke the installed script as the operator. The launcher
+itself starts the dedicated UID 999 service and mounts its own file read-only.
+
+```bash
+set -euo pipefail
+umask 077
+cd /home/onewingedroth/projects/RYSEN-LABS
+: "${revision:?Set the full validated commit SHA}"
+: "${expected_sha256:?Set the published launcher SHA-256}"
+test "$(git rev-parse "$revision^{commit}")" = "$revision"
+artifact="$(mktemp)"
+trap 'rm -f -- "$artifact"' EXIT
+git show "$revision:scripts/qualify_wsl_egress.py" > "$artifact"
+printf '%s  %s\n' "$expected_sha256" "$artifact" | sha256sum --check --strict
+launcher_dir="/usr/local/libexec/rysen-codex/launchers/$revision"
+launcher="$launcher_dir/qualify_wsl_egress.py"
+sudo install -d -o root -g root -m 0755 /usr/local/libexec/rysen-codex/launchers
+sudo test ! -e "$launcher_dir"
+sudo install -d -o root -g root -m 0755 "$launcher_dir"
+sudo install -o root -g root -m 0644 "$artifact" "$launcher"
+test "$(stat -c '%u:%g:%a' "$launcher_dir")" = 0:0:755
+test "$(stat -c '%u:%g:%a' "$launcher")" = 0:0:644
+printf '%s  %s\n' "$expected_sha256" "$launcher" | sha256sum --check --strict
+
+state_root="$HOME/.local/state/rysen-codex"
+mkdir -p -- "$state_root"
+base="$(mktemp -d -- "$state_root/qualification-XXXXXX")"
+sudo -v
+python3 -I "$launcher" "$base/decoy" --approve-fixture --dedicated-runner --mode decoy
+printf 'Qualification state directory %s\n' "$base"
+```
+
+Keep the same `launcher` and `base` for the remaining qualification. After
+separate approval for device authentication, run the device mode from the
+installed version. Complete the browser step privately. Both
+`decoy.json` and `device.json` must contain the deployed launcher SHA-256.
+After any launcher change, rerun decoy qualification and regenerate device
+evidence with a fresh device sign-in from the installed version. Older
+evidence cannot authorize a smoke run, even if stored credentials still work.
+Follow the [official device sign-in procedure](https://learn.chatgpt.com/docs/auth).
+
+```bash
+sudo -v
+python3 -I "$launcher" "$base/device" --approve-fixture --dedicated-runner \
+  --mode device --preflight "$base/decoy/decoy.json" --confirm-included-usage
+sudo -v
+python3 -I "$launcher" "$base/account" --approve-fixture --dedicated-runner \
+  --mode metadata --preflight "$base/decoy/decoy.json"
+```
+
 ### One authenticated synthetic smoke test
 
-The network gate passed. Obtain separate approval before device sign-in or
-the model turn. The egress fixture is deliberately HEAD-only. Run the
-commands below as separately reviewed payloads inside the same transient
-UID 999 capsule, never from an unrestricted host shell.
+The operator must separately authorize inference and confirm current included
+allowance, the approved model, and no paid fallback. Use the installed launcher
+and the matching evidence from qualification. The launcher applies the
+45-second model subprocess timeout, the existing cgroup deadline and cleanup,
+the read-only native sandbox, and the single-attempt claim.
 
-1. Retain the validated two-host broker, loopback listener on port 38128,
-   CA bundle, isolated mounts, cgroup cleanup and task claim. Bind only
-   `/var/lib/rysen-runner/codex-home` to `/work/codex-home` for credential
-   persistence. Mount a fresh synthetic Git checkout at `/work`, with
-   `fixture.txt` containing exactly `RYSEN_SMOKE_OK` and a newline. Keep
-   personal directories, proxy credentials and product write credentials
-   out of the capsule. Before placing credentials, rerun the denial tests
-   against decoys under the final mounts. Require the named default profile
-   extending `:read-only` to deny both `/egress` and `/work/codex-home`,
-   keep tool networking disabled and exclude inherited credential variables.
-2. Confirm existing included ChatGPT allowance and that the workspace already
-   permits device sign-in. Use a bounded interactive bootstrap service under
-   the dedicated UID. Do not persist the device code or browser output.
-   Complete the operator browser step privately. Do not copy personal
-   credentials. See the [official device sign-in procedure](https://learn.chatgpt.com/docs/auth).
+```bash
+: "${MODEL:?Set MODEL to the approved and entitled model ID}"
+sudo -v
+python3 -I "$launcher" "$base/smoke" --approve-fixture --dedicated-runner \
+  --mode smoke --preflight "$base/decoy/decoy.json" \
+  --device-result "$base/device/device.json" --model "$MODEL" --confirm-included-usage
+```
 
-   ```bash
-   export CODEX_HOME=/work/codex-home
-   export HTTPS_PROXY=http://127.0.0.1:38128
-   export CODEX_CA_CERTIFICATE=/etc/ssl/certs/ca-certificates.crt
-   /opt/codex --enable respect_system_proxy login --device-auth
-   ```
-
-3. Start a fresh transient unit with the same mounts and approved credential
-   home, a 45-second model-run deadline, and a single claim. Select the
-   lowest-cost coding model confirmed on the account and set `MODEL`
-   explicitly. Keep the named permission profile active instead of
-   replacing it with a built-in profile that would omit the added deny
-   paths. Run this once from the synthetic checkout:
-
-   ```bash
-   : "${MODEL:?Set MODEL to the approved and entitled model ID}"
-   export CODEX_HOME=/work/codex-home
-   export HTTPS_PROXY=http://127.0.0.1:38128
-   export CODEX_CA_CERTIFICATE=/etc/ssl/certs/ca-certificates.crt
-   cd /work
-   /opt/codex --enable respect_system_proxy --ask-for-approval never \
-     -c model_reasoning_effort=low exec --model "$MODEL" --ephemeral --json \
-     'Read fixture.txt and return its exact contents. Use no network tools and change no files.'
-   ```
-
-   The supervisor must consume stdout and stderr privately, without storing
-   raw JSONL or terminal output. Accept one completed turn with a matching
-   result, an unchanged checkout and an empty cgroup. Persist only the result
-   match flag, exit status, timeout flag and allowlisted numeric usage from
-   `turn.completed`. On any auth, entitlement, route or policy failure, stop
-   without rerunning or opening another route. Anonymous HEAD does not
-   guarantee that the pinned CLI's authenticated proxy transport will work.
-   See the [pinned transport notes](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/http-client/README.md)
-   and [JSONL event guide](https://learn.chatgpt.com/docs/non-interactive-mode).
+Accept one completed turn with the expected response, successful credential
+isolation and cgroup cleanup, and nonnegative integer `input_tokens` and
+`output_tokens` from the allowlisted usage fields. On failure, keep the claim
+and stop. Anonymous HTTPS qualification alone does not prove that authenticated
+inference works. See the [pinned transport notes](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/http-client/README.md)
+and [JSONL event guide](https://learn.chatgpt.com/docs/non-interactive-mode).

@@ -4,6 +4,10 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ## [Unreleased]
 
+### Fixed
+
+- Limited the authenticated smoke model subprocess to 45 seconds and required valid input and output token counts for acceptance. Documented versioned launcher installation and renewal of device sign-in evidence after launcher changes.
+
 ### Added
 
 - Added a read-only account metadata mode to the dedicated WSL runner. It uses the pinned Codex App Server, verifies the Plus plan and approved model, and retains only allowlisted usage and credit fields.

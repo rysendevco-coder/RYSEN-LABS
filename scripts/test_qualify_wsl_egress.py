@@ -1,6 +1,9 @@
 import io
 import json
 import unittest
+from unittest.mock import patch
+
+import qualify_wsl_egress as egress
 
 from qualify_wsl_egress import account_evidence, account_failure_stage, allowed_host, verified_evidence
 
@@ -92,3 +95,38 @@ class AccountEvidenceTests(unittest.TestCase):
             account_evidence(incoming, io.StringIO())
         self.assertEqual(account_failure_stage("rpc-initialize\n"), "rpc-initialize")
         self.assertEqual(account_failure_stage("private-decoy"), "capsule-launch")
+
+
+class SmokeAcceptanceTests(unittest.TestCase):
+    def test_model_subprocess_has_45_second_deadline(self):
+        events = [
+            {"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 3}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "RYSEN_SMOKE_OK"}},
+        ]
+        with (patch.object(egress.Path, "write_text"),
+              patch.object(egress.Path, "is_file", return_value=True),
+              patch.object(egress, "smoke_validation") as isolation_check,
+              patch.object(egress.subprocess, "run") as run):
+            run.return_value.returncode = 0
+            run.return_value.stdout = "\n".join(map(json.dumps, events))
+            payload = egress.smoke_payload("smoke", "gpt-6-luna", {})
+        model_calls = [call for call in run.call_args_list if "exec" in call.args[0]]
+        self.assertEqual(len(model_calls), 1)
+        self.assertEqual(model_calls[0].kwargs["timeout"], 45)
+        self.assertEqual(isolation_check.call_count, 2)
+        egress.validate_payload("smoke", payload)
+        self.assertEqual(payload["usage"], {"input_tokens": 12, "output_tokens": 3})
+
+    def test_success_requires_both_nonnegative_integer_token_counts(self):
+        payload = {"exit_status": 0, "turns_completed": 1, "result_match": True,
+                   "credential_mount_denied_after": True}
+        for usage in ({}, {"input_tokens": 12}, {"output_tokens": 3},
+                      {"input_tokens": 12, "output_tokens": True},
+                      {"input_tokens": "12", "output_tokens": 3},
+                      {"input_tokens": 12, "output_tokens": -1},
+                      {"input_tokens": 12, "output_tokens": 3, "unapproved": 0}):
+            with self.subTest(usage=usage), self.assertRaises(RuntimeError):
+                egress.validate_payload("smoke", dict(payload, usage=usage))
+        egress.validate_payload("smoke", dict(payload, usage={
+            "input_tokens": 12, "output_tokens": 3, "cached_input_tokens": 0,
+        }))

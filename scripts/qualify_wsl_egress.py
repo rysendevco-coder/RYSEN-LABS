@@ -358,7 +358,7 @@ def smoke_payload(mode, model, env):
          "-c", "model_reasoning_effort=low", "exec", "--model", model, "--ephemeral", "--json",
          "Read fixture.txt and return its exact contents. Use no network tools and change no files."],
         env=env, check=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, text=True, timeout=275,
+        stderr=subprocess.DEVNULL, text=True, timeout=45,
     )
     turns, messages, usage = 0, [], {}
     for line in result.stdout.splitlines():
@@ -570,6 +570,7 @@ def validate_payload(mode, payload):
             or type(payload["result_match"]) is not bool
             or payload["credential_mount_denied_after"] is not True
             or not isinstance(payload["usage"], dict)
+            or not {"input_tokens", "output_tokens"} <= payload["usage"].keys()
             or any(key not in {"input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens"}
                    or type(value) is not int or value < 0 for key, value in payload["usage"].items())):
         raise RuntimeError("Unexpected smoke evidence values.")
