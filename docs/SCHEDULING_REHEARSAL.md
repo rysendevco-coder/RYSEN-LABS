@@ -137,3 +137,34 @@ describes model and reasoning settings. Validate the model and effort against
 the approved account. The [App Server reference](https://learn.chatgpt.com/docs/app-server)
 documents ChatGPT account rate-limit and usage reads through a separate
 interface. Neither account access nor live telemetry has been verified.
+
+### Synthetic filesystem and cgroup qualification
+
+Run `python3 scripts/qualify_wsl_boundary.py /mnt/c/<fresh-scratch-path> --approve-fixture`
+inside the tested Ubuntu distribution. The fixture starts a transient systemd
+user service with `NoNewPrivileges`, a short runtime limit, and control-group
+termination. Bubblewrap exposes only the synthetic working directory, a
+read-only runtime, and private virtual filesystems. It removes network access
+and passes an explicitly cleared environment to the worker.
+
+The probe verified four readable host-side synthetic fixtures were inaccessible
+to the worker. They represent a Windows-mounted credential, an unrelated WSL
+credential, SSH material, and product write credentials. For timeout, STOP,
+and simulated interruption, the unit stopped and its cgroup disappeared or
+reported no remaining processes, including the fixture's detached child.
+The journal receives no worker stdout or stderr. The durable JSONL log records
+only the scenario, result, and count of denied fixture paths. A missing
+approval, an existing state directory, or unsuccessful isolation preflight
+prevents a successful run. This adapter has no authenticated execution path.
+
+The Linux namespace was tested under the current host service identity. A
+dedicated production runner identity has not been provisioned. The test
+demonstrates fixture isolation under this exact mount set. It does not qualify
+the filesystem boundary for a future authenticated adapter with network access
+and an approved credential mount. Test the intended execution identity,
+mounts, outbound network policy, and effective Codex sandbox together.
+Before authenticated execution, verify real supervisor interruption recovery,
+including an aborted outer launcher, using synthetic workers and retained
+task claims. Use a credential or workload identity that is already approved
+for the account, make it available only to the intended component, and keep
+raw prompts and model or tool output out of durable logs.

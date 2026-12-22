@@ -229,6 +229,29 @@ documented in the [runner evaluation](SCHEDULING_REHEARSAL.md#native-cli-qualifi
 Linux CLI qualification remains blocked on an approved native binary.
 No software was installed and no authenticated calls were made.
 
+The synthetic Bubblewrap and systemd qualification denied four sample
+credential paths and emptied the transient cgroup after timeout, STOP and
+simulated interruption. See the
+[qualification evidence and gates](SCHEDULING_REHEARSAL.md#synthetic-filesystem-and-cgroup-qualification).
+Two checkpoints reach the session limit. Next is approval for a pinned native
+Linux CLI and verification of a dedicated runner identity. Use the lowest-cost
+entitled coding model at low effort for the eventual single smoke test.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  task: operational-autonomy
+  checkpoint: native-runner-qualification
+  activity_only: true
+  result: "Synthetic containment passed; native Codex and authenticated execution remain gated"
+  evidence:
+    baseline: ac0af32
+    native_cli_check: 1ac516a
+    validation: "Three cgroup scenarios passed with four synthetic credential paths denied per scenario"
+  recommendation:
+    action: "Approve and verify native CLI installation and dedicated identity before a read-only smoke test"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 

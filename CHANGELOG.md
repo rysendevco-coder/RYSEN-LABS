@@ -6,6 +6,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Added
 
+- Added a synthetic Bubblewrap and systemd qualification for filesystem isolation and process cleanup on Ubuntu WSL.
+
 - Added an Ubuntu WSL process-group and credential-free environment probe for the offline scheduling rehearsal.
 
 - Added an offline fixture for scheduling isolation, approval, timing, duplicate prevention, logging, interruption, and stop controls.
