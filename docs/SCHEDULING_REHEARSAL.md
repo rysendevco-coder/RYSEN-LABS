@@ -138,6 +138,26 @@ the approved account. The [App Server reference](https://learn.chatgpt.com/docs/
 documents ChatGPT account rate-limit and usage reads through a separate
 interface. Neither account access nor live telemetry has been verified.
 
+### Pinned native installation
+
+Ubuntu WSL2 now has Codex CLI `0.179.0` at
+`~/.local/opt/codex/0.179.0/codex`. From the repository inside Ubuntu, run
+`bash scripts/install_pinned_codex_wsl.sh` to reproduce the user-local install.
+It downloads the Linux x86-64 musl archive from the
+[official OpenAI release](https://github.com/openai/codex/releases/tag/rust-v0.179.0)
+and checks the digest published by that release's GitHub API metadata before
+extraction. It uses no package manager, sudo, PATH edits, or auth changes.
+
+`file` identified a native x86-64 ELF. The binary reported version
+`0.179.0`. Local help confirmed `exec`, `--model`, `--json`,
+`--sandbox read-only`, global `--ask-for-approval never`, and the
+`model_reasoning_effort` configuration override. An offline sandbox check
+under a fresh Codex home read a synthetic fixture and received `EROFS`
+on an attempted write. This release uses `codex sandbox -- <command>`
+on Linux. A fresh writable Codex home outside `/tmp` avoids the native
+CLI's helper-alias startup warning. Live reasons, model availability, and
+JSONL usage events require an authenticated test.
+
 ### Synthetic filesystem and cgroup qualification
 
 Run `python3 scripts/qualify_wsl_boundary.py /mnt/c/<fresh-scratch-path> --approve-fixture`
