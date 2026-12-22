@@ -122,6 +122,48 @@ reports a Starlette test-client deprecation warning.
 Reuse the existing tools and dependencies for the next rehearsal. Sprint 02
 requires approval before implementation.
 
+## Autonomous Sprint 02 | Operational Autonomy
+
+Approved framework baseline `5ced15e`. The first two checkpoints cover the
+MotorMinder baseline and an offline scheduler fixture. Product changes require
+explicit branch authorization. Live scheduling, deployment, live sprint state
+writes, and additional spending remain outside the approved scope.
+
+### MotorMinder baseline
+
+- MotorMinder uses Oracle APEX and Oracle SQL. The current product direction
+  lives in its `docs/PRD.md`. The older roadmap covers core records, maintenance,
+  parts, PWA work, reminders and Garage Files. The README still describes
+  foundation setup and omits already implemented APEX work.
+- Local and remote `develop` matched `467d7db` (owner-scoped access).
+  The working directory contains existing Garage Files page and documentation
+  edits and untracked 009 migration and validation SQL. Preserve that checkout.
+- Validation entry points include the `validation/*_verify_*.sql` scripts in an
+  authorized Oracle development schema and the affected-page checks in
+  `docs/APEXLANG_WORKFLOW.md`. The stable restore checkpoint is
+  `apex/exports/f100_motorminder.sql`. Database and APEX tests were outside this
+  read-only baseline. No hosted validation or imports were performed.
+- Proposed first task after branch approval: refresh the MotorMinder README
+  status and validation pointers using committed sources. Accept when it
+  reflects the committed APEX checkpoint, all local links resolve, and the diff
+  contains only the README. Use an isolated checkout and `git diff --check`.
+  APEX edits, imports, database changes, access changes, and deployment remain
+  subject to their existing approval boundaries.
+
+```yaml
+sprint_update:
+  project: motorminder
+  activity_only: true
+  task: operational-autonomy
+  checkpoint: product-baseline
+  result: "Read-only baseline verified"
+  evidence:
+    commit: 467d7db
+    validation: "Local and remote develop agreed; reviewed PRD, roadmap and validation workflow"
+  recommendation:
+    action: "Authorize an isolated branch for the README status and validation update"
+```
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
