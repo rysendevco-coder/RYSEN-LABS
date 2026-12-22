@@ -86,6 +86,42 @@ lessons indexing. No product features, new services or live infrastructure work.
 
 ### Rolling report
 
+### Sprint 01 closeout
+
+| Task | Acceptance evidence | Commit |
+| --- | --- | --- |
+| A. Repeatable baseline | Isolated develop matched its upstream. Dashboard baseline passed 80 tests and the repeatable command was recorded. | `e4bd546` |
+| B. Framework consistency | Relative inline file links, required role files, and agent TOML pass the offline checker. Two fixtures verify success and actionable failure. | `c715ce9` |
+| C. Checkpoint rehearsal | Fixture Git repositories verified failure, recovery, dirty checkout rejection, duplicate handling, and commit identity. Dashboard suite passed 82 tests. | `efaec72` |
+| D. Adoption and handoff | The restart, approval, and recovery walkthrough passed three targeted cases. | `610ce31` |
+| E. Closeout | Reproduced masked failure, added a guard and regression coverage, reran both suites, and reconciled checkpoint history. | Commit containing this report |
+
+Sessions 1 and 2 each recorded approximately three minutes. Session 3 used
+approximately two minutes, bringing recorded execution to about eight minutes.
+All three sessions used GPT-6.2 Sol. Reasoning effort, token counts, and allowance telemetry
+were unavailable. No additional spending, scheduling, deployment, or live
+sprint updates were part of the pilot.
+
+The pilot supports bounded development in an isolated checkout with validated
+checkpoints and current-task push permission. Unattended scheduling and
+cross-product adoption still need their own rehearsal. Automatic completion
+rejects inline sequences that can mask failure. Scripts and external programs
+remain responsible for reporting failure through their exit codes. Dashboard
+validation requires Windows PowerShell and writable fixture storage and still
+reports a Starlette test-client deprecation warning.
+
+### Proposed Autonomous Sprint 02 backlog
+
+| Priority | Work | Acceptance |
+| --- | --- | --- |
+| 1 | Select one roadmap-approved product and document its baseline | Record the branch, runnable tests, approval gates and one small eligible change. |
+| 2 | Rehearse a scheduled dry run | Demonstrate isolated single-run execution, a session cap, duplicate prevention, durable logs and shutdown on missing approval. Configure a live schedule only after separate authorization. |
+| 3 | Run one supervised product checkpoint | Rehearse failure recovery and reconcile commit and test evidence before considering unattended product changes. |
+| 4 | Evaluate local-model integration offline | Compare a local model with the current workflow on public or synthetic fixtures. Record correctness, latency, hardware requirements, and recovery quality before routing any product work to it. |
+
+Reuse the existing tools and dependencies for the next rehearsal. Sprint 02
+requires approval before implementation.
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
@@ -101,7 +137,7 @@ at low effort.
 
 Task A complete. A clean isolated checkout and remote develop agreed at
 d80eb37. The original checkout contains unrelated untracked work. Resume from
-the isolated develop checkout. Tasks A through D are complete. Task E remains queued.
+the isolated develop checkout. Tasks A through E are complete.
 
 From the isolated dashboard directory, run the existing environment's Python
 with `-m pytest -q -p no:cacheprovider --basetemp <fresh-scratch-path> --tb=line`.
@@ -115,15 +151,15 @@ sprint_update:
   project: rysen-labs-infrastructure
   activity_only: true
   task: autonomy-pilot
-  checkpoint: D
-  result: "Checkpoint rehearsal and handoff walkthrough validated"
+  checkpoint: E
+  result: "Autonomy pilot acceptance checks passed"
   evidence:
     baseline: d80eb37
     baseline_commit: e4bd546
     framework: "Checker passed and 2 fixture tests passed"
-    tests: "82 passed, 1 warning after checkpoint guard changes"
+    tests: "83 passed, 1 warning in the dashboard suite"
     checkpoint_commit: efaec72
     walkthrough: "Targeted failure, recovery, dirty checkout and duplicate cases passed"
   recommendation:
-    action: "Run closeout validation and reconcile checkpoint evidence"
+    action: "Review the proposed Sprint 02 backlog"
 ```

@@ -109,6 +109,35 @@ function Get-ConfiguredValidationCommand {
     return [string]$projectConfig.Value.validation_command
 }
 
+function Assert-SingleValidationStep {
+    param([string]$Command)
+    $tokens = $null
+    $parseErrors = $null
+    $script = [System.Management.Automation.Language.Parser]::ParseInput(
+        $Command, [ref]$tokens, [ref]$parseErrors
+    )
+    $statements = @($script.EndBlock.Statements)
+    $step = $statements[0]
+    if ($parseErrors.Count -gt 0 -or $statements.Count -ne 1 -or
+        $script.ParamBlock -or $script.BeginBlock -or $script.ProcessBlock -or
+        ($step -isnot [System.Management.Automation.Language.ExitStatementAst] -and
+         ($step -isnot [System.Management.Automation.Language.PipelineAst] -or
+          $step.PipelineElements.Count -ne 1 -or
+          $step.PipelineElements[0] -isnot [System.Management.Automation.Language.CommandAst]))) {
+        throw "Automatic completion requires one validation command. Move multiple steps into a script that returns a failing exit code."
+    }
+    $nested = $script.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.SubExpressionAst] -or
+        $node -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -or
+        $node -is [System.Management.Automation.Language.ParenExpressionAst] -or
+        $node -is [System.Management.Automation.Language.ArrayExpressionAst]
+    }, $true)
+    if ($nested) {
+        throw "Automatic completion does not support nested validation expressions. Use a validation script with explicit failure handling."
+    }
+}
+
 function Invoke-ValidationCommand {
     param(
         [string]$RepoPath,
@@ -334,6 +363,9 @@ try {
     if (-not $SkipValidation) {
         if ($isAutomaticCompletion -and [string]::IsNullOrWhiteSpace($ValidationCommand)) {
             throw "Automatic completion to done requires a configured or supplied validation command."
+        }
+        if ($isAutomaticCompletion) {
+            Assert-SingleValidationStep -Command $ValidationCommand
         }
         $validationSummary = Invoke-ValidationCommand -RepoPath $RepositoryPath -Command $ValidationCommand
         if ($isAutomaticCompletion -and $validationSummary -eq "No validation command configured.") {

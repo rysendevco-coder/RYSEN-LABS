@@ -2,7 +2,8 @@
 
 Automatic checkpoint completion requires the recorded commit to match HEAD
 and checks that validation leaves the source checkout clean and on the same
-branch and commit. See [Checkpoint Workflow](docs/CHECKPOINT_WORKFLOW.md).
+branch and commit. Supply one validation command or invoke a script that
+propagates each step's failure. See [Checkpoint Workflow](docs/CHECKPOINT_WORKFLOW.md).
 
 Rysen Labs Dashboard is a lightweight, read-only operations dashboard for the future `rysen-labs` ZimaBoard at `192.168.50.42`.
 

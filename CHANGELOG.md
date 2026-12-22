@@ -22,6 +22,8 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ### Fixed
 
+- Reject inline validation sequences for automatic checkpoint completion so later commands cannot mask earlier failures.
+
 - Reject automatic checkpoint completion when the recorded commit differs from HEAD or validation changes the source checkout.
 
 ## [0.1.0] - 2026-07-10 - Foundation

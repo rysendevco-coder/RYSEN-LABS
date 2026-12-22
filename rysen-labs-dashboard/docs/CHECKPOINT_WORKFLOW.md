@@ -121,10 +121,13 @@ The script exits non-zero when:
 
 Failed validation does not write a pending update file. Rejected apply attempts are archived under `roadmap/updates/rejected/`.
 
-For multi-step validation, use a command or script that returns a nonzero exit
-code on any failed step. A later successful command can otherwise mask an
-earlier failure. Keep generated files outside the tracked checkout or use
-existing ignore rules for expected build output.
+Automatic completion accepts one inline PowerShell command. It rejects
+inline sequences, pipelines, and nested command expressions because later
+success can hide an earlier failure. For multiple steps, invoke one reviewed
+script. The wrapper can only observe that script's exit code. Within a
+PowerShell validation script, set `$ErrorActionPreference = 'Stop'` and check
+`$LASTEXITCODE` immediately after each native command, exiting nonzero on failure.
+Keep generated files outside the checkout or use existing ignore rules.
 
 ## Codex Checkpoint Workflow
 

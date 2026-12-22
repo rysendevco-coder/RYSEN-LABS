@@ -170,6 +170,21 @@ def test_checkpoint_ps1_failed_validation_does_not_write_update(tmp_path: Path) 
     assert len(list((settings.sprint_updates_dir / "processed").glob("*.json"))) == 1
 
 
+def test_checkpoint_ps1_rejects_inline_steps_that_can_mask_failure(tmp_path: Path) -> None:
+    settings = _write_fixture(tmp_path)
+    repo = tmp_path / "project"
+    _write_git_repo(repo)
+    command = 'cmd.exe /c exit 7; Set-Content later-step.txt success'
+
+    result = _run_checkpoint(settings, repo, "-Apply", validation_command=command)
+
+    assert result.returncode == 1
+    assert "requires one validation command" in result.stderr
+    assert not (repo / "later-step.txt").exists()
+    assert SprintService(settings).load_sprint().progress.completed_points == 0
+    assert not list(settings.sprint_updates_dir.rglob("*.json"))
+
+
 def test_checkpoint_ps1_missing_validation_blocks_automatic_done(tmp_path: Path) -> None:
     settings = _write_fixture(tmp_path)
     repo = tmp_path / "project"
