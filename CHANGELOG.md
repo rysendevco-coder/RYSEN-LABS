@@ -4,6 +4,10 @@ This changelog follows a Keep a Changelog-inspired structure.
 
 ## [Unreleased]
 
+### Changed
+
+- Closed RYSEN-LABS Sprint 02 with autonomous execution suspended after three unsuccessful authenticated smoke tests. The framework roadmap records the evidence and the decision to resume supervised product development.
+
 ### Fixed
 
 - Added the conventional /bin shell alias inside the isolated capsule and recorded fixed command outcome categories in smoke evidence.

@@ -129,6 +129,105 @@ MotorMinder baseline and an offline scheduler fixture. Product changes require
 explicit branch authorization. Live scheduling, deployment, live sprint state
 writes, and additional spending remain outside the approved scope.
 
+### Sprint 02 final disposition
+
+**AUTONOMOUS EXECUTION SUSPENDED — QUALIFICATION NO-GO.**
+
+All three separately authorized authenticated smoke attempts are consumed.
+Resume supervised product development under the existing product approval
+and validation rules. Unattended MotorMinder checkpoints and live scheduling
+remain suspended. This closeout supersedes the earlier continuation proposals
+in the historical notes below.
+
+#### Completed capabilities
+
+| Area | Verified capability and checkpoint |
+| --- | --- |
+| Framework and product baseline | Sprint 01 baseline `5ced15e` established checkpoint validation, recovery, and evidence handling. `208953e` recorded the MotorMinder baseline. The separately approved README adoption landed in MotorMinder at `df73928`. |
+| Scheduling | `780bde3` rehearsed isolated runs, concurrency and duplicate protection, time and checkpoint limits, emergency stop, recovery, and fail-closed behavior using synthetic workers. No live schedule was enabled. |
+| Runtime isolation and cleanup | `ac0af32`, `514979f`, `b2a1774`, `675ab29`, `c860988`, `378e94d`, and `6fd0f31` document the transition to official native Codex 0.179.0, the private tmpfs correction, and dedicated UID 999 qualification. Native read-only sandboxing, credential and process metadata denial, cgroup cleanup on timeout, stop, interruption and abrupt launcher termination, and retained task claims were verified. |
+| Networking | `42276e2` and `1a30e2e` qualified certificate-verified HTTPS to the two approved provider origins and denied unrelated destinations, direct IP and DNS, alternate proxy use, wrong-UID proxy access, and native tool networking. |
+| Authentication and account telemetry | `79751bd` qualified dedicated device sign-in and read-only account metadata. It verified Plus entitlement, `gpt-6-luna`, current allowance windows and reset times, and the reported credit state without sending inference during metadata qualification. |
+| Smoke guardrails | `c86d788` set a 45-second model subprocess limit and required numeric input and output telemetry. `dd13c9a` corrected final-response parsing, and `a643272` added the shell compatibility fix and fixed command outcome diagnostics. The runbook records the versioned, root-owned deployments and checksum-bound qualification evidence. |
+
+#### Authenticated smoke results
+
+All three runs used `gpt-6-luna` at low reasoning, exited the model
+subprocess with status 0, and completed one turn. The launcher logged
+numeric telemetry after checking credential isolation, network restrictions,
+and cgroup cleanup. All three failed the exact `RYSEN_SMOKE_OK` response gate.
+
+| Attempt and launcher checkpoint | Response and command result | Input (cached) / output / reasoning tokens | Launcher elapsed time |
+| --- | --- | --- | --- |
+| 1 — `c86d788` | `result_match=false`; no response or command diagnostic in this version | 36,504 (33,865) / 90 / 0 | Unavailable |
+| 2 — `dd13c9a` | `response-mismatch`; no command diagnostic in this version | 48,799 (46,092) / 124 / 0 | 11.997 s |
+| 3 — `a643272` | `response-mismatch`; `no-command` | 36,558 (33,888) / 128 / 0 | 9.077 s |
+
+Evidence is operator-local under
+`/home/onewingedroth/.local/state/rysen-codex/`. Each directory below contains
+`smoke/smoke.json` and its consumed `decoy/smoke-turn.claimed`. Preserve all
+three directories and the corresponding launcher versions under
+`/usr/local/libexec/rysen-codex/launchers/`.
+
+| Attempt | Evidence directory | Launcher SHA-256 |
+| --- | --- | --- |
+| 1 | `qualification-Z9pyuU` | `13b9f0d57cf98ef11524bee3760ff33b8c903ca0024daa32718ee2c9e8c0fabc` |
+| 2 | `qualification-dd13c9a-zzvELg` | `2f81663d289e315f64fdafbbf91e0be27ef76776b43cee214c01fca21112ebd2` |
+| 3 | `qualification-a643272-K6cLyz` | `541265eecc9f2c0c6af3c78446e28484964570365033c6bee088dbb918688bce` |
+
+#### Confirmed defects and remaining blocker
+
+Synthetic events reproduced a false rejection when the original parser saw
+commentary before an exact final answer. `dd13c9a` corroborates the native
+CLI's final-message output with the final agent event and still checks the
+exact fixture token after trimming edge whitespace. The second and third
+runs had agreeing final outputs that differed from the fixture token. The
+first run's retained evidence cannot establish whether it hit the parser
+defect.
+
+The capsule lacked conventional `/bin` shell paths. `a643272` maps `/bin`
+to the existing read-only `/usr/bin` mount. A loopback-only synthetic
+Responses exchange exercised the pinned CLI command tool with no inference.
+It selected `/usr/bin/bash`, read the fixture by relative and absolute
+paths from `/work`, and passed workspace write, credential and direct/proxy
+network denial checks. The final live run recorded `no-command`, so it
+provides no evidence of a shell or fixture-read failure. Why the live model
+returned a different answer without a recorded command remains unresolved.
+See the [qualification runbook](SCHEDULING_REHEARSAL.md#one-authenticated-synthetic-smoke-test).
+
+#### Reopening prerequisites
+
+1. Use offline, synthetic diagnostics to establish why the live tool path
+   may differ from the qualified offline path. Distinguish tool availability
+   and command execution from response compliance using only allowlisted
+   evidence. Preserve exact-response validation.
+2. Obtain explicit approval for any corrective deployment and new
+   authenticated attempt. Requalify the installed hash, dedicated sandbox,
+   egress and cleanup, and regenerate matching decoy and device evidence.
+   Verify current model entitlement, included allowance and zero spendable
+   credits before any turn.
+3. Require a passing synthetic read-only smoke before proposing unattended
+   product work. Separately approve the product branch, write scope,
+   validation and stop conditions. Keep scheduling disabled until explicitly
+   approved.
+
+```yaml
+sprint_update:
+  project: rysen-labs-infrastructure
+  activity_only: true
+  task: operational-autonomy
+  checkpoint: sprint-02-closeout
+  result: "AUTONOMOUS EXECUTION SUSPENDED — QUALIFICATION NO-GO."
+  evidence:
+    final_launcher: a643272
+    smoke_attempts: 3
+    accepted_smoke_attempts: 0
+    final_response_result: response-mismatch
+    final_command_result: no-command
+  recommendation:
+    action: "Resume supervised product development and preserve the qualification evidence"
+```
+
 ### MotorMinder baseline
 
 - MotorMinder uses Oracle APEX and Oracle SQL. The current product direction

@@ -488,6 +488,12 @@ python3 -I "$launcher" "$base/account" --approve-fixture --dedicated-runner \
 
 ### One authenticated synthetic smoke test
 
+**AUTONOMOUS EXECUTION SUSPENDED — QUALIFICATION NO-GO.** The three Sprint 02
+attempts are consumed. These commands are retained for review and require
+fresh authorization before any further authenticated smoke. See the
+[Sprint 02 closeout](FRAMEWORK_ROADMAP.md#sprint-02-final-disposition) for
+results, evidence locations, and prerequisites for reopening qualification.
+
 The operator must separately authorize inference and confirm current included
 allowance, the approved model, and no paid fallback. Use the installed launcher
 and the matching evidence from qualification. The launcher applies the
@@ -530,7 +536,7 @@ Codex 0.179.0 executed the real command tool without inference. The selected
 shell was `/usr/bin/bash` and the tool read the fixture from `/work` by
 relative and absolute paths. Workspace writes, decoy credential reads, direct
 TCP, and both TCP and Unix-socket access to the synthetic proxy were denied.
-This establishes the offline command path, but does not identify why either
+This establishes the offline command path, but does not identify why an
 authenticated run returned the wrong answer.
 
 The synthetic CLI accepted `--ignore-user-config` with a deliberately invalid
