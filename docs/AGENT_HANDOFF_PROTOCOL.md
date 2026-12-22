@@ -32,3 +32,35 @@ Use [HANDOFF.template.md](../templates/HANDOFF.template.md) for reusable handoff
 - Preserve contract details instead of relying on memory.
 - Escalate unclear, risky, or production-impacting decisions to the human developer.
 - A handoff does not itself grant approval for gated actions. See [HUMAN_APPROVAL_POLICY.md](HUMAN_APPROVAL_POLICY.md).
+
+## Resume an autonomous checkpoint
+
+1. Read the current roadmap entry and latest handoff. Confirm the recorded
+   commit and target branch in an isolated checkout before editing. Reuse
+   recorded validation for unchanged inputs.
+2. Select the next eligible task. Check current-task authorization before
+   Git writes, applying sprint evidence, or taking another gated action.
+   Record any decision needed and continue with eligible independent work.
+3. If validation fails, capture the command, failure, and affected scope.
+   Correct the underlying issue and rerun the check against the intended
+   clean commit. Keep unowned files intact. After the agreed retry limit,
+   record the blocker and stop dependent work.
+4. Save the last verified commit, validation results, next task, and session
+   details in the existing sprint report. Use the
+   [handoff template](../templates/HANDOFF.template.md) when a separate
+   handoff is needed.
+
+### Recovery example
+
+The dashboard regression suite uses temporary project repositories, local
+bare remotes, and fixture sprint data. From the dashboard directory, run
+`python -m pytest -q tests/test_checkpoint_ps1.py -p no:cacheprovider`
+with the dashboard environment. If Windows temp permissions interfere, add
+`--basetemp <fresh-scratch-path>`.
+
+In the failure and recovery test, validation exits with code 7. The fixture
+keeps zero completed points and receives no pending or processed evidence.
+The corrected command succeeds on the same commit and records one completion.
+The duplicate test reruns successful evidence and still reports one completion.
+The next session can reuse that evidence for an unchanged checkpoint script.
+Applying the workflow to live sprint data requires separate authorization.

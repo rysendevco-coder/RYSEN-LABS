@@ -59,3 +59,11 @@ TBD
 ## Recommended Next Action
 
 TBD
+
+## Autonomous Session Details
+
+Record the checkout and last verified branch and commit, exact validation
+commands and results, successful checkpoint count, elapsed time, model,
+reasoning effort, and usage where visible. Include failed attempts, blockers,
+missing approvals, and the next eligible task. If these details already live
+in the sprint report, link to that entry.
