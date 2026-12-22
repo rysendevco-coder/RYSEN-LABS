@@ -18,6 +18,7 @@ Current version: 0.3.0
 - Mobile-first dark command-center UI.
 - Sprint update inbox for validated project evidence files.
 - PowerShell checkpoint workflow for Git metadata capture and inbox update generation.
+- Automatic checkpoint completion verifies that validation ran against the recorded HEAD and left the source checkout clean.
 - Sprint Auto-Sync V1.2 checkpoint transaction support for verified apply, commit, and push.
 - Repository-managed ZimaBoard safe fast-forward sync script and systemd service/timer templates.
 - Evidence-only project activity records for verified out-of-sprint checkpoints without changing sprint math.

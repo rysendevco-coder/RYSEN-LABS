@@ -314,6 +314,7 @@ try {
         $CommitSha = Invoke-Git -RepoPath $RepositoryPath -Arguments @("rev-parse", "HEAD")
     }
     Assert-CommitExists -RepoPath $RepositoryPath -Sha $CommitSha
+    $CommitSha = Invoke-Git -RepoPath $RepositoryPath -Arguments @("rev-parse", "$CommitSha^{commit}")
     $commitMessage = Invoke-Git -RepoPath $RepositoryPath -Arguments @("log", "-1", "--pretty=%s", $CommitSha)
     $dirtyStatus = Invoke-Git -RepoPath $RepositoryPath -Arguments @("status", "--porcelain")
     $isDirty = -not [string]::IsNullOrWhiteSpace($dirtyStatus)
@@ -321,6 +322,10 @@ try {
         throw "Working tree is dirty. Commit or clean changes first, or rerun with -AllowDirty for an evidence-only checkpoint."
     }
     if ($isAutomaticCompletion) {
+        $head = Invoke-Git -RepoPath $RepositoryPath -Arguments @("rev-parse", "HEAD")
+        if ($CommitSha -ne $head) {
+            throw "Automatic completion requires the checkpoint commit to match HEAD."
+        }
         Assert-GitDiffCheck -RepoPath $RepositoryPath
         Assert-BranchSynchronized -RepoPath $RepositoryPath -RemoteName $ExpectedRemote
     }
@@ -333,6 +338,16 @@ try {
         $validationSummary = Invoke-ValidationCommand -RepoPath $RepositoryPath -Command $ValidationCommand
         if ($isAutomaticCompletion -and $validationSummary -eq "No validation command configured.") {
             throw "Automatic completion to done requires a real validation command."
+        }
+    }
+
+    if ($isAutomaticCompletion) {
+        $validatedHead = Invoke-Git -RepoPath $RepositoryPath -Arguments @("rev-parse", "HEAD")
+        $validatedBranch = Invoke-Git -RepoPath $RepositoryPath -Arguments @("branch", "--show-current")
+        $validatedStatus = Invoke-Git -RepoPath $RepositoryPath -Arguments @("status", "--porcelain")
+        if ($validatedHead -ne $CommitSha -or $validatedBranch -ne $branch -or
+            -not [string]::IsNullOrWhiteSpace($validatedStatus)) {
+            throw "Validation changed the source checkout. Restore the intended clean checkpoint before retrying."
         }
     }
 

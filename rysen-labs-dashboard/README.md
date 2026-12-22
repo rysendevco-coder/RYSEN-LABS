@@ -1,5 +1,9 @@
 # Rysen Labs Dashboard
 
+Automatic checkpoint completion requires the recorded commit to match HEAD
+and checks that validation leaves the source checkout clean and on the same
+branch and commit. See [Checkpoint Workflow](docs/CHECKPOINT_WORKFLOW.md).
+
 Rysen Labs Dashboard is a lightweight, read-only operations dashboard for the future `rysen-labs` ZimaBoard at `192.168.50.42`.
 
 Version 0.3 is a local-only, development-host readiness foundation. Do not deploy to the ZimaBoard while its eMMC filesystem is unhealthy or mounted read-only.

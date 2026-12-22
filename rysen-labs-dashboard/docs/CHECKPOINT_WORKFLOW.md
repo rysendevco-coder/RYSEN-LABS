@@ -113,11 +113,18 @@ The script exits non-zero when:
 - the working tree is dirty without `-AllowDirty`
 - `git diff --check` fails
 - the source branch is not synchronized with its upstream
+- automatic completion references a commit other than the checked-out HEAD
+- validation leaves the checkout dirty or changes its branch or HEAD
 - the inbox processor rejects the update
 - the project, task, checkpoint, or status is invalid
 - the RYSEN-LABS dashboard diff contains anything beyond the requested `status` change and audit files
 
 Failed validation does not write a pending update file. Rejected apply attempts are archived under `roadmap/updates/rejected/`.
+
+For multi-step validation, use a command or script that returns a nonzero exit
+code on any failed step. A later successful command can otherwise mask an
+earlier failure. Keep generated files outside the tracked checkout or use
+existing ignore rules for expected build output.
 
 ## Codex Checkpoint Workflow
 

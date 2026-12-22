@@ -93,7 +93,7 @@ available coding model at low effort. Increase effort if fixture diagnosis requi
 
 Task A complete. A clean isolated checkout and remote develop agreed at
 d80eb37. The original checkout contains unrelated untracked work. Resume from
-the isolated develop checkout. Task B complete. Tasks C through E remain queued.
+the isolated develop checkout. Task B complete. Task C complete. Tasks D and E remain queued.
 
 From the isolated dashboard directory, run the existing environment's Python
 with `-m pytest -q -p no:cacheprovider --basetemp <fresh-scratch-path> --tb=line`.
@@ -107,13 +107,13 @@ sprint_update:
   project: rysen-labs-infrastructure
   activity_only: true
   task: autonomy-pilot
-  checkpoint: B
-  result: "Baseline and framework consistency checks passed"
+  checkpoint: C
+  result: "Checkpoint rehearsal passed"
   evidence:
     baseline: d80eb37
     baseline_commit: e4bd546
     framework: "Checker passed and 2 fixture tests passed"
-    tests: "80 passed, 1 warning"
+    tests: "82 passed, 1 warning after checkpoint guard changes"
   recommendation:
-    action: "Rehearse checkpoint and handoff with temporary Git repositories"
+    action: "Document the verified restart and recovery workflow"
 ```

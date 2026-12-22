@@ -157,12 +157,17 @@ def test_checkpoint_ps1_failed_validation_does_not_write_update(tmp_path: Path) 
     repo = tmp_path / "project"
     _write_git_repo(repo)
 
-    result = _run_checkpoint(settings, repo, validation_command="exit 7")
+    result = _run_checkpoint(settings, repo, "-Apply", validation_command="exit 7")
 
     assert result.returncode == 1
     assert SprintService(settings).load_sprint().progress.completed_points == 0
     assert not list((settings.sprint_updates_dir / "pending").glob("*.json"))
     assert not list((settings.sprint_updates_dir / "processed").glob("*.json"))
+
+    recovered = _run_checkpoint(settings, repo, "-Apply", validation_command="Write-Output validation-ok")
+    assert recovered.returncode == 0, recovered.stderr
+    assert SprintService(settings).load_sprint().progress.completed_points == 1
+    assert len(list((settings.sprint_updates_dir / "processed").glob("*.json"))) == 1
 
 
 def test_checkpoint_ps1_missing_validation_blocks_automatic_done(tmp_path: Path) -> None:
@@ -204,6 +209,38 @@ def test_checkpoint_ps1_unsynchronized_source_repo_blocks_automatic_completion(t
     assert result.returncode == 1
     assert "Project branch" in result.stderr
     assert SprintService(settings).load_sprint().progress.completed_points == 0
+
+
+def test_checkpoint_ps1_rejects_checkout_changed_by_validation(tmp_path: Path) -> None:
+    settings = _write_fixture(tmp_path)
+    repo = tmp_path / "project"
+    _write_git_repo(repo)
+
+    result = _run_checkpoint(
+        settings, repo, "-Apply", validation_command="Set-Content validation-output.txt fixture"
+    )
+
+    assert result.returncode == 1
+    assert "Validation changed the source checkout" in result.stderr
+    assert SprintService(settings).load_sprint().progress.completed_points == 0
+    assert not list(settings.sprint_updates_dir.rglob("*.json"))
+
+
+def test_checkpoint_ps1_rejects_sha_older_than_validated_head(tmp_path: Path) -> None:
+    settings = _write_fixture(tmp_path)
+    repo = tmp_path / "project"
+    old_commit = _write_git_repo(repo)
+    _git(["commit", "--allow-empty", "-m", "New head"], repo)
+    _git(["push"], repo)
+
+    result = _run_checkpoint(
+        settings, repo, "-Apply", "-CommitSha", old_commit, validation_command="Write-Output validation-ok"
+    )
+
+    assert result.returncode == 1
+    assert "checkpoint commit to match HEAD" in result.stderr
+    assert SprintService(settings).load_sprint().progress.completed_points == 0
+    assert not list(settings.sprint_updates_dir.rglob("*.json"))
 
 
 def test_checkpoint_ps1_reopened_task_recalculates_progress(tmp_path: Path) -> None:

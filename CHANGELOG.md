@@ -20,6 +20,10 @@ This changelog follows a Keep a Changelog-inspired structure.
 - Corrected ZimaBoard sync service paths to the confirmed `/home/charles/projects/RYSEN-LABS` checkout.
 - Reconciled the living dashboard with current verified project state, registered Organize Me for activity intake, and recorded activity-only baselines without adding Sprint 01 scope.
 
+### Fixed
+
+- Reject automatic checkpoint completion when the recorded commit differs from HEAD or validation changes the source checkout.
+
 ## [0.1.0] - 2026-07-10 - Foundation
 
 ### Added
