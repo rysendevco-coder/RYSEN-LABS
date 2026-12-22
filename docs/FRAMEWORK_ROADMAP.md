@@ -397,6 +397,22 @@ sprint_update:
     action: "Obtain separate approval for one contained, synthetic read-only smoke test"
 ```
 
+### Network checkpoint reconciled
+
+Checkpoint `42276e2` matches the saved UID 999 evidence. Both provider
+TLS checks and all recorded denial tests passed. Close the offline network
+qualification. One authenticated synthetic read-only turn is authorized
+conditionally, with a five-minute maximum and zero retries. It has not
+started. The dedicated account's included allowance and entitled model
+are unconfirmed. The existing egress fixture runs unauthenticated HEAD
+requests only. The actual sign-in and model payloads still need a reviewed
+operator launch under the same containment, with the final credential
+mount checked using synthetic data before sign-in.
+
+NO-GO for an unattended MotorMinder checkpoint until the authenticated
+smoke test passes and the product branch, write scope, validation, and
+stop conditions are explicitly approved.
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
