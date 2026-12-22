@@ -113,3 +113,27 @@ isolation checks, and run a synthetic read-only prompt with
 Keep policy and rule loading intact. Verify the command completes, persists
 only allowlisted metadata, and leaves no descendants. No authentication
 or live scheduling was enabled during runner evaluation.
+
+### Native CLI qualification
+
+Ubuntu UID 1000 resolved `codex.exe` through a WindowsApps path under
+`/mnt/c`. It did not resolve `codex` or a Linux Node on PATH, and the
+usual Linux system and user executable locations yielded no native Codex
+binary. The Windows executable is a separate surface. Its help cannot
+qualify Linux read-only sandbox enforcement.
+
+The [Codex CLI guide](https://learn.chatgpt.com/docs/codex/cli) describes the
+installation options. Before qualification, obtain approval for an official,
+pinned Linux release matching the host architecture. Use a native Node/npm
+runtime only if the approved installation method requires it. Verify the
+installed version and provenance, then check locally that global
+`--ask-for-approval never` and `exec --sandbox read-only`, `--model`,
+`--json`, and the selected profile or reasoning setting are supported.
+Missing options stop the check. No installation or upgrade was performed.
+
+The [non-interactive guide](https://learn.chatgpt.com/docs/non-interactive-mode)
+documents JSONL turn usage. The [configuration reference](https://developers.openai.com/codex/config-reference)
+describes model and reasoning settings. Validate the model and effort against
+the approved account. The [App Server reference](https://learn.chatgpt.com/docs/app-server)
+documents ChatGPT account rate-limit and usage reads through a separate
+interface. Neither account access nor live telemetry has been verified.

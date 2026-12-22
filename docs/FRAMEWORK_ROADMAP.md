@@ -221,6 +221,14 @@ sprint_update:
     action: "Verify dedicated host identity, native CLI and credential boundary before an authenticated smoke test"
 ```
 
+### Native runner qualification
+
+Ubuntu resolves Windows `codex.exe` through WSL interoperability, with no
+native Linux CLI found in the tested locations. Official CLI behavior is
+documented in the [runner evaluation](SCHEDULING_REHEARSAL.md#native-cli-qualification).
+Linux CLI qualification remains blocked on an approved native binary.
+No software was installed and no authenticated calls were made.
+
 Session 1 used GPT-6.2 Sol for approximately three minutes. Reasoning effort
 and usage telemetry were unavailable. Two checkpoints reached the session cap.
 
