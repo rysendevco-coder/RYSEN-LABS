@@ -553,3 +553,68 @@ sprint_update:
   recommendation:
     action: "Review the proposed Sprint 02 backlog"
 ```
+
+## Supervised development queue
+
+Use this queue with the [handoff protocol](AGENT_HANDOFF_PROTOCOL.md#resume-supervised-product-work).
+This planning record leaves dashboard sprint state and project roadmaps in place.
+Priorities favor release dependencies and customer value, then validation effort
+and risk. Lower numbers rank first. A task is eligible when every dependency is
+done and the hold column is empty. A hold records the remaining approval or
+external evidence. Update the row after review and obtain current-task approval
+for any gated action before operating on a product.
+
+### Project baselines
+
+- **MotorMinder** — Feature branch codex/mm-007b1-ownership-regression is
+  published through `66d26e8`. Its docs/PROJECT_STATUS.md is the product handoff
+  and docs/AUTHORIZATION_REGRESSION.md defines the release dependency. The
+  read-only Parts report and exports are validated. Independent supervised
+  runtime assessment of O2–O10 remains open. Private beta and Parts writes stay
+  blocked. Preserve the original checkout and disposable QA.
+- **Rip or Vault** — The collector-command-center repository on main shows
+  `b745cdc` (portfolio internal build). The legacy sprint record still lists
+  `rov-002-f`, `rov-003` and `rov-004`. Compare those entries with current
+  decision, portfolio and release evidence before deciding what to execute.
+- **PBCT** — Use committed `562b7da` and its docs/PROJECT_STATUS.md and About
+  build notes for the Home and About audit. The local branch is ahead and has
+  an unrelated modified recovery ZIP. Keep that working copy out of the audit.
+- **Lunch Roulette** — Use the clean CodexWorkspaces/LunchRoulette main at
+  `1719c70` and docs/restaurant-discovery-architecture.md. Its local
+  recommendation and attribution work is in place. Live Places evidence
+  requires separate permission. Leave other checkout copies alone.
+- **Organize Me** — Use AndroidStudioProjects/OrganizeMe main at `692f170`.
+  Filtering, tags, Room migration and photo lifecycle work are present.
+  InventoryFilterTest.kt is the starting point for offline regression.
+  Android migration and photo smoke evidence are required before distribution.
+
+### Selection and approvals
+
+<!-- supervised-queue:start -->
+| ID | Project | State | Priority | Depends on | Hold | Checkpoint and business value |
+| --- | --- | --- | --- | --- | --- | --- |
+| mm-parts-report | motorminder | done | 10 | - | - | Publish validated read-only Parts visibility through 66d26e8. |
+| mm-ownership-runtime | motorminder | open | 10 | - | Separately approved independent supervised assessment and runtime evidence | Resolve O2–O10 before opening sensitive workflows or beta. |
+| mm-parts-writes | motorminder | open | 20 | mm-parts-report, mm-ownership-runtime | Separate scope and security approval | Enable lifecycle edits using the existing owner-scoped foundation. |
+| mm-private-beta | motorminder | open | 22 | mm-ownership-runtime | Beta readiness review and release approval | Protect owner data before onboarding private beta users. |
+| rov-regression-scope | rip-or-vault | open | 30 | - | - | Reconcile current main against rov-002-f and verify which decision and portfolio regression evidence can be reused. Produce one supervised validation checkpoint. |
+| rov-mobile-validation | rip-or-vault | open | 31 | rov-regression-scope | Confirm test toolchain and approve any device or shared-service use | Close mobile release gaps before external distribution. |
+| rov-catalog-review | rip-or-vault | open | 33 | rov-regression-scope | - | Reconcile rov-003 catalog metadata, pricing evidence and consistency gaps offline. |
+| rov-release-review | rip-or-vault | open | 35 | rov-mobile-validation, rov-catalog-review | Confirm release criteria and separately approve publication | Check release candidate readiness under rov-004. |
+| pbct-readiness-audit | pbct | open | 40 | - | - | Audit committed Home and About content and navigation against pbct-001 without application imports. |
+| pbct-launch-content | pbct | open | 41 | pbct-readiness-audit | - | Prepare pbct-002 launch content from audit findings for operator review. |
+| pbct-publish | pbct | open | 42 | pbct-launch-content | Approve launch content, target and publication | Publish the public-facing brand site. |
+| lunch-recommendation-regression | lunch-roulette | open | 50 | - | - | Check existing fake-provider cases for permission, no matches, error recovery and attribution. |
+| lunch-live-places | lunch-roulette | open | 51 | lunch-recommendation-regression | Operator approval for credentials, provider and billing | Validate real recommendation and attribution behavior. |
+| organize-inventory-regression | organize-me | open | 60 | - | - | Exercise offline inventory filtering and tags with existing JVM tests. |
+| organize-migration-photo-smoke | organize-me | open | 61 | organize-inventory-regression | Confirm approved isolated Android environment and resource use | Check preservation of inventory and app-owned photos after upgrades. |
+| organize-distribution | organize-me | open | 62 | organize-migration-photo-smoke | Separate signing and publication approval | Deliver a release after data integrity validation. |
+<!-- supervised-queue:end -->
+
+Run `python3 -B scripts/select_development_checkpoint.py` from the framework
+checkout for the next recommendation and an explanation of open holds. It
+validates dependency references and cycles, ranks eligible tasks by priority then
+ID, and reports when nothing is eligible. It makes no state changes or calls.
+The first recommended checkpoint is **Rip or Vault regression scoping**. Read
+its current repository guidance and compare the existing internal-build evidence
+against `rov-002-f` before proposing changes, device use or publication.

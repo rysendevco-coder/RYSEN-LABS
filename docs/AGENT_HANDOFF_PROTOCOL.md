@@ -33,6 +33,18 @@ Use [HANDOFF.template.md](../templates/HANDOFF.template.md) for reusable handoff
 - Escalate unclear, risky, or production-impacting decisions to the human developer.
 - A handoff does not itself grant approval for gated actions. See [HUMAN_APPROVAL_POLICY.md](HUMAN_APPROVAL_POLICY.md).
 
+## Resume supervised product work
+
+1. Run `python3 -B scripts/select_development_checkpoint.py` and read the
+   [supervised development queue](FRAMEWORK_ROADMAP.md#supervised-development-queue).
+   Confirm the selected project's canonical checkout, baseline and product handoff.
+2. Reuse validation for unchanged inputs. Check current authority before any
+   gated action. If evidence or approval is missing, record the hold in the
+   roadmap and continue with independent work.
+3. At closeout, update the existing product handoff and change the roadmap row
+   only when evidence supports it. Keep a supervised recommendation and its
+   dependencies separate from calculated sprint progress.
+
 ## Resume an autonomous checkpoint
 
 1. Read the current roadmap entry and latest handoff. Confirm the recorded
